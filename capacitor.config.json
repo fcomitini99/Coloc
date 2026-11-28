@@ -1,0 +1,6 @@
+{
+  "appId": "fr.coloc.repas",
+  "appName": "Repas coloc",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

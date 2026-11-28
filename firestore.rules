@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Application de coloc sans enjeu : votes et décisions ouverts.
+    match /votes/{id} { allow read, write: if true; }
+    match /decisions/{id} { allow read, write: if true; }
+    // Jetons de notification : on peut en ajouter mais pas les lire. notifs : serveur seulement.
+    match /tokens/{id} { allow create, update: if true; }
+  }
+}

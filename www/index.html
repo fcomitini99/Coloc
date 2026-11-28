@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d93a26">
+<title>Repas de la coloc</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;min-height:100%}body{padding-top:env(safe-area-inset-top,0px)}</style>
+<style>
+/* VOICE everyday, warm and practical
+   IDEA a gingham tablecloth with a chalk-free menu card: the poll is the card on the table
+   PICTURE the poll itself, each day a row with a filling bar and the faces of who comes
+   COLOUR white card on tomato-gingham band, ink near-black, tomato #d93a26, basil #2b8a4a
+   TYPE Rubik 800 for titles, Rubik for text
+   LAYOUT one column max 640px, header band, then week cards stacked; same on phone */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110f);--card:light-dark(#fff,#221a17);--ink:light-dark(#1d1512,#f6eee9);--mute:light-dark(#6b5a53,#b9a59c);--line:light-dark(#eadcd5,#3b2e29);--red:light-dark(#d93a26,#ff6a52);--redsoft:light-dark(#fde5e0,#4a2019);--green:light-dark(#2b8a4a,#57c47a);--greensoft:light-dark(#e2f3e7,#163823);--bar:light-dark(#f6e9e4,#2f2420);--amber:light-dark(#e0a100,#f2bd3a);--amberink:light-dark(#8a6200,#f2bd3a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.top{margin-top:calc(-1*env(safe-area-inset-top,0px));padding:calc(env(safe-area-inset-top,0px) + 28px) max(5vw,16px,env(safe-area-inset-right,0px)) 56px max(5vw,16px,env(safe-area-inset-left,0px));background-color:var(--red);background-image:linear-gradient(90deg,rgba(255,255,255,.35) 50%,transparent 50%),linear-gradient(rgba(255,255,255,.35) 50%,transparent 50%);background-size:36px 36px;color:#fff}
+.top .in{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(32px,8vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:800;background:var(--red);padding:6px 12px;border-radius:10px}
+main{max-width:640px;margin:-36px auto 0;padding:0 max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 2px 0 var(--line);margin-bottom:18px}
+h2{margin:0 0 4px;font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:700}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip{background:#fff;color:var(--red);border:0;border-radius:999px;padding:8px 14px;font-weight:500;font-size:15px;min-height:40px}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.name{min-height:64px;border:2px solid var(--line);background:var(--card);border-radius:14px;font-size:18px;font-weight:700;display:flex;align-items:center;gap:12px;padding:10px 14px;text-align:left}
+.name:hover,.name:focus-visible{border-color:var(--red);outline:none}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff}
+.day{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;border:0;background:none;padding:12px 4px;border-top:1px solid var(--line);text-align:left}
+.day:first-of-type{border-top:0}
+.day[disabled]{cursor:default}
+.day.past{opacity:.45}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:800}
+.day.yes .tick{background:var(--green);border-color:var(--green)}
+.dl{font-weight:500;font-size:17px}
+.dl small{color:var(--mute);font-weight:400;font-size:14px;margin-left:6px}
+.n{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{grid-column:2/4;height:10px;border-radius:6px;background:var(--bar);overflow:hidden;display:flex}
+.track i{display:block;height:100%;transition:width .3s}
+.track i.y{background:var(--green)}
+.track i.m{background:repeating-linear-gradient(135deg,var(--amber) 0 4px,transparent 4px 7px)}
+.day.full .track i.y{background:var(--red)}
+.day.maybe .tick{background:var(--amber);border-color:var(--amber)}
+.q{color:var(--amberink);font-weight:500}
+.av.mb{opacity:.55;outline:2px dashed var(--amber);outline-offset:1px}
+.who{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px;min-height:0}
+.who .av{width:24px;height:24px;font-size:11px}
+.day.win{background:var(--greensoft);border-radius:12px}
+.res{border-radius:14px;padding:16px;margin:0 0 14px;background:var(--greensoft)}
+.res.wait{background:var(--bar)}
+.res b.big{display:block;font-size:24px;line-height:1.15;letter-spacing:-.01em;margin-bottom:6px}
+.res p{margin:6px 0}
+.ghost{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:500}
+.pending{color:var(--mute);font-size:15px;margin:12px 0 0}
+.note{color:var(--mute);font-size:14px;text-align:center;margin:8px 0 0}
+.modal{position:fixed;inset:0;background:rgba(20,10,8,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.modal .card{max-width:420px;width:100%;margin:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.danger{background:var(--red);color:#fff;border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
+input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.err{color:var(--red);font-size:15px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;color:#fff}
+.bar .chip{min-height:36px;font-size:14px;padding:6px 12px}
+.bar span{font-size:14px}
+</style>
+</head>
+<body>
+
+
+<header class="top"><div class="in"><h1>Repas de la coloc</h1><button class="chip" id="back" hidden>← Changer de personne</button></div></header>
+<main id="app"><div class="card"><p class="sub">Chargement…</p></div></main>
+<div class="modal" id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">Êtes-vous sûr ?</h2><p id="mtext"></p><div class="row"><button class="ghost" id="mno">Annuler</button><button class="danger" id="myes">Oui, relancer le sondage</button></div></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+{
+// Mot de passe commun : laisser vide pour ne rien demander. S'il est défini, il n'est demandé qu'une fois par appareil.
+const PASSWORD = "";
+const PEOPLE = ["Charles","Emanuela","Federico","Julien","Marie-Liesse","Monica"];
+const COLORS = ["#2b6cb0","#b5457a","#d93a26","#2b8a4a","#8a5a00","#6b46c1"];
+const DEADLINE_TIME = "09:00"; // lundi matin, heure de Paris
+const JOURS = ["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
+const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const app = document.getElementById("app"), backBtn = document.getElementById("back");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+const pd = s => new Date(s + "T00:00:00Z");
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = pd(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const dayLabel = s => { const d = pd(s); return { j: JOURS[d.getUTCDay()], d: d.getUTCDate() + " " + MOIS[d.getUTCMonth()] }; };
+function parisNow() {
+  const p = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+  const g = t => p.find(x => x.type === t).value;
+  return g("year") + "-" + g("month") + "-" + g("day") + "T" + g("hour") + ":" + g("minute");
+}
+const av = (name, mb) => `<span class="av${mb ? " mb" : ""}" style="background:${COLORS[PEOPLE.indexOf(name)] || "#777"}" title="${esc(name + (mb ? " (peut-être)" : ""))}">${esc(name.slice(0, 2))}</span>`;
+const list = a => a.length ? a.map(esc).join(", ") : "personne";
+
+let me = PEOPLE.includes(store.get("coloc.me")) ? store.get("coloc.me") : null;
+let votes = {}, decisions = {}, db = null, loaded = {v:false, d:false}, offline = false;
+const writing = {}, chains = {};
+
+function weeksNow() {
+  const now = parisNow(), today = now.slice(0, 10), dow = pd(today).getUTCDay(), start = addDays(today, -((dow + 6) % 7));
+  const first = dow === 6 || dow === 0 ? addDays(start, 7) : start;
+  return { now, weeks: [first, addDays(first, 7)] };
+}
+
+// Règle : une date où les 6 colocs ont répondu « oui » est retenue tout de suite.
+// Sinon, à partir du lundi 9 h (Paris), premier jour de la semaine, on retient la date avec le plus de « oui » ;
+// à égalité, celle avec le plus de « peut-être » ; puis la plus tôt.
+// Après une relance, les anciens votes ne comptent plus et la date limite devient au plus tôt 24 h après la relance.
+const sinceOf = w => { const d = decisions[w]; return d && d.status === "open" ? d.reopenedTs || 0 : 0; };
+function myVote(w, p) {
+  const v = votes[w + "_" + p];
+  if (!v || (v.ts || 0) < sinceOf(w)) return { days: [], maybe: [] };
+  return { days: Array.isArray(v.days) ? v.days : [], maybe: Array.isArray(v.maybe) ? v.maybe : [] };
+}
+function evaluate(w, now) {
+  const dec = decisions[w];
+  const days = [...Array(7)].map((_, i) => addDays(w, i));
+  const since = sinceOf(w);
+  const yes = days.map((_, i) => PEOPLE.filter(p => myVote(w, p).days.includes(i)));
+  const maybe = days.map((_, i) => PEOPLE.filter(p => myVote(w, p).maybe.includes(i) && !myVote(w, p).days.includes(i)));
+  const answered = PEOPLE.filter(p => { const v = myVote(w, p); return v.days.length || v.maybe.length; });
+  let deadline = w + "T" + DEADLINE_TIME;
+  if (dec && dec.status === "open" && dec.reopenedParis) { const r = dec.reopenedParis, plus = addDays(r.slice(0, 10), 1) + r.slice(10); if (plus > deadline) deadline = plus; }
+  if (dec && dec.status === "chosen") return { days, yes, maybe, answered, deadline, chosen: dec };
+  const full = yes.findIndex(v => v.length === PEOPLE.length);
+  let chosen = null;
+  if (full >= 0) chosen = { status: "chosen", day: full, reason: "all" };
+  else if (now >= deadline) {
+    const score = i => yes[i].length * 100 + maybe[i].length;
+    const order = days.map((_, i) => i).filter(i => score(i) > 0).sort((a, b) => score(b) - score(a) || a - b);
+    if (order.length) {
+      const i = order[0], sameYes = order.filter(j => yes[j].length === yes[i].length);
+      chosen = { status: "chosen", day: i, reason: "most", byMaybe: sameYes.length > 1 && maybe[i].length > maybe[sameYes[1]].length, tie: sameYes.filter(j => score(j) === score(i)).length > 1 };
+    }
+  }
+  if (chosen) {
+    chosen.present = yes[chosen.day];
+    chosen.maybe = maybe[chosen.day];
+    chosen.absent = PEOPLE.filter(p => !chosen.present.includes(p) && !chosen.maybe.includes(p));
+    chosen.week = w; chosen.at = now;
+    const key = w + ":" + since;
+    if (db && loaded.v && loaded.d && !writing[key]) { writing[key] = 1; db.doc("decisions/" + w).set(chosen).catch(() => { writing[key] = 0; }); }
+  }
+  return { days, yes, maybe, answered, deadline, chosen };
+}
+
+function weekCard(w, idx, now) {
+  const e = evaluate(w, now), c = e.chosen, open = !c, N = PEOPLE.length;
+  const range = (() => { const a = dayLabel(w), b = dayLabel(addDays(w, 6)); return a.d + " – " + b.d; })();
+  const mv = myVote(w, me);
+  let res = "";
+  if (c) {
+    const l = dayLabel(e.days[c.day]), cm = c.maybe || [];
+    const why = c.reason === "all" ? "Tout le monde a répondu oui pour ce jour-là : la date a été retenue automatiquement."
+      : `Aucune date ne réunissait tout le monde le lundi matin : on a retenu la date avec le plus de oui (${(c.present || []).length} sur ${N})${c.byMaybe ? ", départagée par les peut-être" : ""}${c.tie ? ", la plus tôt en cas d'égalité" : ""}.`;
+    res = `<div class="res"><b class="big">Repas ${esc(l.j.toLowerCase())} ${esc(l.d)}</b><p>${why}</p><p><b>Présents :</b> ${list(c.present || [])}</p>${cm.length ? `<p><b>Peut-être :</b> ${list(cm)}</p>` : ""}<p><b>Absents :</b> ${list(c.absent || [])}</p><button class="ghost" data-reopen="${w}">Relancer le sondage</button></div>`;
+  } else {
+    const dl = dayLabel(e.deadline.slice(0, 10));
+    const hour = String(+e.deadline.slice(11, 13)) + " h" + (e.deadline.slice(14) === "00" ? "" : " " + e.deadline.slice(14));
+    res = `<div class="res wait"><p style="margin:0">Dès qu'une date a ${N} oui, elle est retenue. Sinon, ${esc(dl.j.toLowerCase())} ${esc(dl.d)} à ${esc(hour)}, on prend la date avec le plus de oui, puis le plus de peut-être en cas d'égalité.</p>${now >= e.deadline ? `<p style="margin:6px 0 0">La date limite est passée : le premier vote décidera.</p>` : ""}</div>`;
+  }
+  const rows = e.days.map((d, i) => {
+    const l = dayLabel(d), y = e.yes[i].length, m = e.maybe[i].length;
+    const st = mv.days.includes(i) ? "yes" : mv.maybe.includes(i) ? "maybe" : "";
+    const past = d < now.slice(0, 10);
+    const cls = ["day", past ? "past" : "", st ? "mine " + st : "", y === N ? "full" : "", c && c.day === i ? "win" : ""].join(" ");
+    const lab = st === "yes" ? "oui" : st === "maybe" ? "peut-être" : "pas de réponse";
+    return `<button class="${cls}" data-w="${w}" data-i="${i}" ${open && !past ? "" : "disabled"} aria-label="${esc(l.j + " " + l.d + ", votre réponse : " + lab)}"><span class="tick">${st === "yes" ? "✓" : st === "maybe" ? "?" : ""}</span><span class="dl">${esc(l.j)}<small>${esc(l.d)}</small></span><span class="n">${y}/${N}${m ? ` <span class="q">+${m} ?</span>` : ""}</span><span class="track"><i class="y" style="width:${y / N * 100}%"></i><i class="m" style="width:${m / N * 100}%"></i></span><span class="who">${e.yes[i].map(p => av(p)).join("")}${e.maybe[i].map(p => av(p, true)).join("")}</span></button>`;
+  }).join("");
+  const missing = PEOPLE.filter(p => !e.answered.includes(p));
+  return `<section class="card"><h2>${w <= now.slice(0, 10) ? "Cette semaine" : "Semaine du " + esc(dayLabel(w).d)}</h2><p class="sub">Du lundi ${esc(range)}${open ? "<br>Touchez un jour : une fois ✓ oui, deux fois ? peut-être, trois fois pour retirer." : " · sondage clos"}</p>${res}${rows}${open && missing.length ? `<p class="pending">Pas encore répondu : ${list(missing)}</p>` : ""}</section>`;
+}
+
+function render() {
+  backBtn.hidden = !me;
+  if (PASSWORD && store.get("coloc.pw") !== PASSWORD) {
+    app.innerHTML = `<form class="card" id="pwf"><h2>Mot de passe</h2><p class="sub">Demandé une seule fois sur cet appareil.</p><input id="pw" type="password" autocomplete="current-password"><p class="err" id="pwe" hidden>Mot de passe incorrect.</p><div class="row"><button class="danger">Entrer</button></div></form>`;
+    document.getElementById("pwf").onsubmit = ev => { ev.preventDefault(); if (document.getElementById("pw").value === PASSWORD) { store.set("coloc.pw", PASSWORD); render(); } else document.getElementById("pwe").hidden = false; };
+    return;
+  }
+  if (!me) {
+    app.innerHTML = `<section class="card"><h2>Qui êtes-vous ?</h2><p class="sub">Touchez votre prénom. Cet appareil s'en souviendra.</p><div class="names">${PEOPLE.map(p => `<button class="name" data-me="${esc(p)}">${av(p)}${esc(p)}</button>`).join("")}</div></section>`;
+    return;
+  }
+  const { now, weeks } = weeksNow();
+  const status = !db ? `<p class="note">${offline ? "Données partagées indisponibles : les votes ne peuvent pas être enregistrés ici." : "Connexion aux votes…"}</p>` : (loaded.v && loaded.d ? "" : `<p class="note">Chargement des votes…</p>`);
+  const bar = `<div class="bar"><span>Connecté·e : <b>${esc(me)}</b></span>${pushOn() ? `<span>Notifications activées</span>` : `<button class="chip" data-push>Activer les notifications</button>`}</div>${pushMsg ? `<div class="card"><p class="sub" style="margin:0">${esc(pushMsg)}</p></div>` : ""}`;
+  app.innerHTML = bar + status + weeks.map((w, i) => weekCard(w, i, now)).join("");
+}
+
+// Notifications : web (FCM) ou Android natif (plugin Capacitor). Les jetons sont rangés dans tokens/<jeton>.
+const Cap = window.Capacitor, native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+let pushMsg = "", nativeListening = false;
+const pushOn = () => store.get("coloc.push") === "1";
+async function saveToken(token, platform) {
+  if (!db || !me || !token) return;
+  try { await db.doc("tokens/" + token).set({ token, person: me, platform, ts: Date.now() }); } catch (e) {}
+}
+async function syncPush(ask) {
+  if (native) {
+    const PN = Cap.Plugins && Cap.Plugins.PushNotifications; if (!PN) throw new Error("unsupported");
+    if (!nativeListening) { nativeListening = true; PN.addListener("registration", t => saveToken(t.value, "android")); }
+    let p = await PN.checkPermissions();
+    if (p.receive !== "granted") { if (!ask) return; p = await PN.requestPermissions(); if (p.receive !== "granted") throw new Error("denied"); }
+    await PN.register(); return;
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.firebase || !firebase.messaging || !(await firebase.messaging.isSupported())) throw new Error("unsupported");
+  if (Notification.permission !== "granted") { if (!ask) return; if (await Notification.requestPermission() !== "granted") throw new Error("denied"); }
+  const reg = await navigator.serviceWorker.ready;
+  const t = await firebase.messaging().getToken({ vapidKey: self.FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
+  await saveToken(t, "web");
+}
+async function enablePush() {
+  pushMsg = "";
+  if (!native && isIOS && !standalone) { pushMsg = "Sur iPhone : touche Partager, puis « Sur l'écran d'accueil ». Ouvre ensuite l'app depuis cette icône et réactive les notifications."; render(); return; }
+  if (!db) { pushMsg = "Les notifications demandent la connexion aux votes."; render(); return; }
+  try { await syncPush(true); store.set("coloc.push", "1"); }
+  catch (e) { pushMsg = e.message === "denied" ? "Notifications refusées : autorise-les dans les réglages du téléphone." : "Notifications indisponibles sur cet appareil."; }
+  render();
+}
+
+function toggle(w, i) {
+  if (!db) return;
+  const id = w + "_" + me, v = myVote(w, me);
+  let days = v.days.filter(x => x !== i), maybe = v.maybe.filter(x => x !== i);
+  if (v.days.includes(i)) maybe = [...maybe, i].sort();
+  else if (!v.maybe.includes(i)) days = [...days, i].sort();
+  const body = { week: w, person: me, days, maybe, ts: Date.now() };
+  votes[id] = body; render();
+  chains[id] = (chains[id] || Promise.resolve()).then(() => db.doc("votes/" + id).set(body)).catch(() => { offline = true; render(); });
+}
+
+let pendingReopen = null;
+const modal = document.getElementById("modal");
+function askReopen(w) {
+  pendingReopen = w;
+  document.getElementById("mtext").textContent = "La date retenue sera annulée et le sondage de cette semaine recommencera à zéro : chacun devra revoter. Si personne ne réunit tout le monde, la date la plus votée sera retenue 24 h après la relance au plus tôt.";
+  modal.hidden = false; document.getElementById("mno").focus();
+}
+document.getElementById("mno").onclick = () => { modal.hidden = true; pendingReopen = null; };
+document.getElementById("myes").onclick = () => {
+  const w = pendingReopen; modal.hidden = true; pendingReopen = null;
+  if (!w || !db) return;
+  const body = { status: "open", week: w, reopenedTs: Date.now(), reopenedParis: parisNow(), by: me };
+  decisions[w] = body; render();
+  db.doc("decisions/" + w).set(body).catch(() => { offline = true; render(); });
+};
+
+app.addEventListener("click", ev => {
+  const n = ev.target.closest("[data-me]"); if (n) { me = n.dataset.me; store.set("coloc.me", me); render(); scrollTo(0, 0); if (pushOn()) syncPush(false).catch(() => {}); return; }
+  if (ev.target.closest("[data-push]")) { enablePush(); return; }
+  const r = ev.target.closest("[data-reopen]"); if (r) { askReopen(r.dataset.reopen); return; }
+  const d = ev.target.closest("[data-w]"); if (d && !d.disabled) toggle(d.dataset.w, +d.dataset.i);
+});
+backBtn.onclick = () => { me = null; store.del("coloc.me"); render(); };
+
+render();
+setInterval(render, 60000);
+
+(async () => {
+  try {
+    if (!window.firebase || !window.FIREBASE_CONFIG || String(window.FIREBASE_CONFIG.apiKey).startsWith("COLLER")) throw new Error("config");
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    db = firebase.firestore();
+  } catch (e) { db = null; }
+  if (!db) { offline = true; render(); return; }
+  const timer = setTimeout(() => { if (!(loaded.v && loaded.d)) { offline = true; render(); } }, 10000);
+  const done = () => { if (loaded.v && loaded.d) clearTimeout(timer); render(); };
+  db.collection("votes").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); votes = o; if (!s.metadata.fromCache) loaded.v = true; done(); }, () => { offline = true; render(); });
+  db.collection("decisions").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); decisions = o; if (!s.metadata.fromCache) loaded.d = true; done(); }, () => { offline = true; render(); });
+  render();
+  if (me && pushOn()) syncPush(false).catch(() => {});
+})();
+}
+</script>
+
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>

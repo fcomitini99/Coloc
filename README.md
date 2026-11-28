@@ -1,0 +1,32 @@
+# Repas de la coloc
+
+Sondage hebdomadaire pour choisir le jour du repas commun. Site installable + APK Android, votes partagés via Firebase (Firestore).
+
+## 1. Firebase (une fois)
+1. console.firebase.google.com → Ajouter un projet (Analytics inutile).
+2. Build → Firestore Database → Créer une base (mode production, région `eur3`).
+3. Onglet Règles → coller le contenu de `firestore.rules` → Publier.
+4. Paramètres du projet → Vos applications → icône Web `</>` → enregistrer → copier l'objet `firebaseConfig` dans `www/firebase-config.js`.
+
+## 1 bis. Notifications (une fois)
+1. Firebase → Paramètres du projet → Cloud Messaging → Certificats Web Push → Générer une paire de clés → copier la clé dans `self.FIREBASE_VAPID_KEY` de `www/firebase-config.js`.
+2. Paramètres du projet → Comptes de service → Générer une nouvelle clé privée → coller tout le JSON dans le secret GitHub `FIREBASE_SERVICE_ACCOUNT` (Settings → Secrets and variables → Actions).
+3. Variable GitHub `SITE_URL` = adresse du site (ex. `https://pseudo.github.io/repas-coloc/`).
+4. Pour l'APK : Firebase → Ajouter une application Android, nom de package `fr.coloc.repas` → télécharger `google-services.json` → coller son contenu dans le secret `GOOGLE_SERVICES_JSON`.
+
+Calendrier envoyé par `.github/workflows/notify.yml` (toutes les 15 min, heure de Paris) :
+- samedi 10 h : nouveau sondage (tout le monde)
+- dimanche 18 h et lundi 8 h : rappel à ceux qui n'ont pas répondu
+- dès qu'un jour est retenu (6 oui, ou lundi 9 h) : résultat (tout le monde)
+- jour du repas 16 h : « Repas ce soir » (présents) et « tu viens ? » (peut-être)
+
+Limites : GitHub peut retarder une exécution de quelques minutes et suspend les tâches planifiées après 60 jours sans activité sur le dépôt. Sur iPhone, les notifications exigent l'app ajoutée à l'écran d'accueil (iOS 16.4 ou plus).
+
+## 2. GitHub
+Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → Source : GitHub Actions. Deux workflows se lancent :
+- **Site web** : l'adresse du site s'affiche dans l'onglet Actions.
+- **APK Android** : fichier `repas-coloc.apk` dans Releases (« APK Android »).
+
+## Installer
+- Android : télécharger l'APK, autoriser les sources inconnues, installer.
+- iPhone ou sans APK : ouvrir le site, Partager → Sur l'écran d'accueil.
