@@ -30,3 +30,8 @@ Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → S
 ## Installer
 - Android : télécharger l'APK, autoriser les sources inconnues, installer.
 - iPhone ou sans APK : ouvrir le site, Partager → Sur l'écran d'accueil.
+
+## Événements et tâches ménagères
+- **Événements** : ajoutés dans l'onglet Repas, affichés à côté du jour dans la liste de la semaine.
+- **Tâches** (onglet Ménage) : « toutes les N semaines » ou « à réactiver ». Chaque tâche est proposée à celui qui l'a le moins faite (égalité : tirage au sort), puis au suivant s'il refuse ou ne répond pas en 24 h. Si tous refusent, l'app et une notification l'indiquent. Logique : `scripts/chores-logic.mjs`, envoyée par le même workflow « Notifications » (toutes les 15 min).
+- Après changement de `firestore.rules` : `firebase deploy --only firestore:rules`.

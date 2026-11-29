@@ -1,0 +1,63 @@
+// Tâches ménagères : propositions en cascade selon la « dette » (pure, testable).
+//
+// chores/<id>   {name, kind: "weekly"|"reset", every, anchor, needed, cycle, active}
+// chorelog/<id> {chore, person, type: "done"|"skip", week, ts}
+// offers/<id>   {chore, name, cycle, order[], idx, state, notifiedIdx, offeredAt}
+//   id = <chore>_<cycle> ; cycle = lundi de la semaine (weekly) ou instant de réactivation (reset)
+//   state : offering (en cours) | accepted | closed | exhausted (tous ont refusé)
+// La personne la plus en dette pour une tâche est celle qui l'a faite le moins de fois (égalité : hasard).
+import { PEOPLE, addDays, mondayOf } from "./notify-logic.mjs";
+
+const DAY = 24 * 3600 * 1000;
+export const weeksBetween = (a, b) => Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / (7 * DAY));
+
+export function dueInfo(c, thisMon, now) {
+  if (c.kind === "weekly") {
+    const wk = weeksBetween(c.anchor, thisMon), every = Math.max(1, c.every || 1);
+    return { due: wk >= 0 && wk % every === 0 && now >= thisMon + "T09:00", cycle: thisMon };
+  }
+  return { due: c.needed === true, cycle: String(c.cycle || 0) };
+}
+
+export function debtOrder(choreId, logs, rand = Math.random) {
+  const count = Object.fromEntries(PEOPLE.map(p => [p, 0]));
+  for (const l of Object.values(logs)) if (l.chore === choreId && l.type === "done" && l.person in count) count[l.person]++;
+  const shuffled = [...PEOPLE];                                    // tirage au hasard entre égaux (Fisher-Yates)
+  for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  return shuffled.sort((a, b) => count[a] - count[b]);            // tri stable : le moins actif d'abord
+}
+
+export function planChores({ now, nowMs, chores, logs, offers, sent, rand = Math.random }) {
+  const thisMon = mondayOf(now.slice(0, 10));
+  const out = { offerWrites: [], notifs: [] };
+  const all = { ...offers };
+  for (const [id, c] of Object.entries(chores)) {
+    if (c.active === false) continue;
+    const { due, cycle } = dueInfo(c, thisMon, now);
+    const oid = id + "_" + cycle;
+    const done = c.kind === "weekly" && Object.values(logs).some(l => l.chore === id && l.week === cycle);
+    if (due && !done && !all[oid]) {
+      const o = { chore: id, name: c.name, cycle, order: debtOrder(id, logs, rand), idx: 0, state: "offering", notifiedIdx: -1, createdAt: nowMs };
+      all[oid] = o; out.offerWrites.push({ id: oid, data: o });
+    }
+  }
+  const upd = (oid, patch) => { all[oid] = { ...all[oid], ...patch }; out.offerWrites.push({ id: oid, data: patch }); };
+  for (const [oid, o] of Object.entries({ ...all })) {
+    if (o.state !== "offering") continue;
+    const c = chores[o.chore];
+    if (!c || c.active === false) { upd(oid, { state: "closed" }); continue; }
+    if (c.kind === "weekly" && Object.values(logs).some(l => l.chore === o.chore && l.week === o.cycle)) { upd(oid, { state: "closed" }); continue; }
+    if (c.kind === "reset" && c.needed !== true) { upd(oid, { state: "closed" }); continue; }
+    if (o.idx >= o.order.length) {
+      upd(oid, { state: "exhausted" });
+      if (!sent.has("exh_" + oid)) out.notifs.push({ key: "exh_" + oid, to: PEOPLE, title: "Tous ont refusé", body: `Personne n'a pris « ${o.name} ». Un volontaire peut encore la faire dans l'app.` });
+    } else if (o.notifiedIdx !== o.idx) {
+      upd(oid, { notifiedIdx: o.idx, offeredAt: nowMs });
+      const key = `offer_${oid}_${o.idx}`;
+      if (!sent.has(key)) out.notifs.push({ key, to: [o.order[o.idx]], title: "Peux-tu t'en occuper ?", body: `« ${o.name} » : ouvre l'app pour accepter ou refuser.` });
+    } else if (o.offeredAt && nowMs - o.offeredAt >= DAY) {
+      upd(oid, { idx: o.idx + 1 });                               // sans réponse en 24 h : au suivant
+    }
+  }
+  return out;
+}

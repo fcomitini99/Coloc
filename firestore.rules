@@ -4,6 +4,11 @@ service cloud.firestore {
     // Application de coloc sans enjeu : votes et décisions ouverts.
     match /votes/{id} { allow read, write: if true; }
     match /decisions/{id} { allow read, write: if true; }
+    // Événements et tâches ménagères : ouverts, comme les votes.
+    match /events/{id} { allow read, write: if true; }
+    match /chores/{id} { allow read, write: if true; }
+    match /chorelog/{id} { allow read, write: if true; }
+    match /offers/{id} { allow read, write: if true; }
     // Jetons de notification : on peut en ajouter mais pas les lire. notifs : serveur seulement.
     match /tokens/{id} { allow create, update: if true; }
   }

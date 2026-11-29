@@ -74,6 +74,34 @@ input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px sol
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;color:#fff}
 .bar .chip{min-height:36px;font-size:14px;padding:6px 12px}
 .bar span{font-size:14px}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs{margin-top:18px}
+.tabs button{flex:1;min-height:44px;border:2px solid var(--red);border-radius:999px;background:var(--card);color:var(--red);font-weight:700;font-size:16px}
+.tabs button[aria-selected=true]{background:var(--red);color:#fff}
+.evs{display:block;font-weight:400;font-size:14px;color:var(--ink);margin-top:2px}
+.evs span{display:block;overflow-wrap:anywhere}
+.evs span::before{content:"– ";color:var(--mute)}
+.sec{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.sec h3{margin:0 0 8px;font-size:16px;font-weight:700}
+.evl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.x{border:0;background:var(--bar);border-radius:8px;min-width:36px;min-height:36px;font-size:16px;color:var(--mute)}
+.f{display:grid;gap:8px;margin-top:8px}
+.f select,.f input[type=text],.f input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.f label{display:flex;gap:8px;align-items:center;font-size:15px}
+.f label input{width:auto;min-height:0}
+.prim{background:var(--green);color:#fff;border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
+.link{background:none;border:0;padding:6px 0;color:var(--mute);font-size:13px;text-decoration:underline;min-height:32px}
+.state{border-radius:12px;padding:12px;margin:10px 0;background:var(--bar)}
+.state.me{background:var(--redsoft)}
+.state.ok{background:var(--greensoft)}
+.state p{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{background:var(--bar);border-radius:999px;padding:3px 10px;font-size:14px;white-space:nowrap}
+.chips b{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
 </style>
 </head>
 <body>
@@ -115,6 +143,10 @@ const list = a => a.length ? a.map(esc).join(", ") : "personne";
 let me = PEOPLE.includes(store.get("coloc.me")) ? store.get("coloc.me") : null;
 let votes = {}, decisions = {}, db = null, loaded = {v:false, d:false}, offline = false;
 const writing = {}, chains = {};
+let events = {}, chores = {}, clog = {}, offers = {};
+let tab = store.get("coloc.tab") === "menage" ? "menage" : "repas";
+const draft = { evTitle: {}, evDay: {}, cName: "", cKind: "weekly", cEvery: 1, cNow: true };
+const open_ = { ev: {}, chore: false };
 
 function weeksNow() {
   const now = parisNow(), today = now.slice(0, 10), dow = pd(today).getUTCDay(), start = addDays(today, -((dow + 6) % 7));
@@ -185,13 +217,17 @@ function weekCard(w, idx, now) {
     const past = d < now.slice(0, 10);
     const cls = ["day", past ? "past" : "", st ? "mine " + st : "", y === N ? "full" : "", c && c.day === i ? "win" : ""].join(" ");
     const lab = st === "yes" ? "oui" : st === "maybe" ? "peut-être" : "pas de réponse";
-    return `<button class="${cls}" data-w="${w}" data-i="${i}" ${open && !past ? "" : "disabled"} aria-label="${esc(l.j + " " + l.d + ", votre réponse : " + lab)}"><span class="tick">${st === "yes" ? "✓" : st === "maybe" ? "?" : ""}</span><span class="dl">${esc(l.j)}<small>${esc(l.d)}</small></span><span class="n">${y}/${N}${m ? ` <span class="q">+${m} ?</span>` : ""}</span><span class="track"><i class="y" style="width:${y / N * 100}%"></i><i class="m" style="width:${m / N * 100}%"></i></span><span class="who">${e.yes[i].map(p => av(p)).join("")}${e.maybe[i].map(p => av(p, true)).join("")}</span></button>`;
+    return `<button class="${cls}" data-w="${w}" data-i="${i}" ${open && !past ? "" : "disabled"} aria-label="${esc(l.j + " " + l.d + ", votre réponse : " + lab)}"><span class="tick">${st === "yes" ? "✓" : st === "maybe" ? "?" : ""}</span><span class="dl">${esc(l.j)}<small>${esc(l.d)}</small>${evSpans(d)}</span><span class="n">${y}/${N}${m ? ` <span class="q">+${m} ?</span>` : ""}</span><span class="track"><i class="y" style="width:${y / N * 100}%"></i><i class="m" style="width:${m / N * 100}%"></i></span><span class="who">${e.yes[i].map(p => av(p)).join("")}${e.maybe[i].map(p => av(p, true)).join("")}</span></button>`;
   }).join("");
   const missing = PEOPLE.filter(p => !e.answered.includes(p));
-  return `<section class="card"><h2>${w <= now.slice(0, 10) ? "Cette semaine" : "Semaine du " + esc(dayLabel(w).d)}</h2><p class="sub">Du lundi ${esc(range)}${open ? "<br>Touchez un jour : une fois ✓ oui, deux fois ? peut-être, trois fois pour retirer." : " · sondage clos"}</p>${res}${rows}${open && missing.length ? `<p class="pending">Pas encore répondu : ${list(missing)}</p>` : ""}</section>`;
+  return `<section class="card"><h2>${w <= now.slice(0, 10) ? "Cette semaine" : "Semaine du " + esc(dayLabel(w).d)}</h2><p class="sub">Du lundi ${esc(range)}${open ? "<br>Touchez un jour : une fois ✓ oui, deux fois ? peut-être, trois fois pour retirer." : " · sondage clos"}</p>${res}${rows}${eventsBlock(w, e.days, now)}${open && missing.length ? `<p class="pending">Pas encore répondu : ${list(missing)}</p>` : ""}</section>`;
 }
 
+let dirty = false;
 function render() {
+  const a = document.activeElement;
+  if (a && a.matches && a.matches("#app input, #app select") && me) { dirty = true; return; }
+  dirty = false;
   backBtn.hidden = !me;
   if (PASSWORD && store.get("coloc.pw") !== PASSWORD) {
     app.innerHTML = `<form class="card" id="pwf"><h2>Mot de passe</h2><p class="sub">Demandé une seule fois sur cet appareil.</p><input id="pw" type="password" autocomplete="current-password"><p class="err" id="pwe" hidden>Mot de passe incorrect.</p><div class="row"><button class="danger">Entrer</button></div></form>`;
@@ -205,8 +241,90 @@ function render() {
   const { now, weeks } = weeksNow();
   const status = !db ? `<p class="note">${offline ? "Données partagées indisponibles : les votes ne peuvent pas être enregistrés ici." : "Connexion aux votes…"}</p>` : (loaded.v && loaded.d ? "" : `<p class="note">Chargement des votes…</p>`);
   const bar = `<div class="bar"><span>Connecté·e : <b>${esc(me)}</b></span>${pushOn() ? `<span>Notifications activées</span>` : `<button class="chip" data-push>Activer les notifications</button>`}</div>${pushMsg ? `<div class="card"><p class="sub" style="margin:0">${esc(pushMsg)}</p></div>` : ""}`;
-  app.innerHTML = bar + status + weeks.map((w, i) => weekCard(w, i, now)).join("");
+  const tabs = `<div class="tabs" role="tablist"><button role="tab" data-tab="repas" aria-selected="${tab === "repas"}">Repas</button><button role="tab" data-tab="menage" aria-selected="${tab === "menage"}">Ménage</button></div>`;
+  app.innerHTML = bar + tabs + status + offerBanner() + (tab === "menage" ? choresView() : weeks.map((w, i) => weekCard(w, i, now)).join(""));
 }
+
+// ---- Événements : events/<id> {date, title, by, ts} ----
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const evOn = d => Object.entries(events).filter(([, e]) => e.date === d).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+const evSpans = d => { const l = evOn(d); return l.length ? `<span class="evs">${l.map(([, e]) => `<span>${esc(e.title)}</span>`).join("")}</span>` : ""; };
+function eventsBlock(w, days, now) {
+  const today = now.slice(0, 10), list = days.flatMap(d => evOn(d).map(([id, e]) => ({ id, e })));
+  const free = days.filter(d => d >= today), sel = draft.evDay[w] && free.includes(draft.evDay[w]) ? draft.evDay[w] : free[0];
+  const form = open_.ev[w] && free.length ? `<div class="f"><select data-draft="evDay" data-w="${w}" aria-label="Jour">${free.map(d => { const l = dayLabel(d); return `<option value="${d}" ${d === sel ? "selected" : ""}>${esc(l.j + " " + l.d)}</option>`; }).join("")}</select><input type="text" data-draft="evTitle" data-w="${w}" placeholder="Ex. École de communauté" maxlength="80" value="${esc(draft.evTitle[w] || "")}" aria-label="Titre de l'événement"><button class="prim" data-evadd="${w}">Ajouter l'événement</button></div>` : "";
+  return `<div class="sec"><h3>Événements</h3>${list.map(({ id, e }) => { const l = dayLabel(e.date); return `<div class="evl"><span>${esc(l.j.slice(0, 3))}. ${esc(l.d)} · ${esc(e.title)}</span><button class="x" data-evdel="${id}" aria-label="Supprimer l'événement">✕</button></div>`; }).join("") || `<p class="sub" style="margin:0 0 6px">Aucun événement cette semaine.</p>`}${free.length ? `<button class="ghost" data-evform="${w}">${open_.ev[w] ? "Fermer" : "Ajouter un événement"}</button>` : ""}${form}</div>`;
+}
+function addEvent(w) {
+  const title = (draft.evTitle[w] || "").trim(), sel = document.querySelector(`[data-draft=evDay][data-w="${w}"]`), date = draft.evDay[w] || (sel && sel.value);
+  if (!title || !date || !db) return;
+  const id = uid(), body = { date, title, by: me, ts: Date.now() };
+  events[id] = body; draft.evTitle[w] = ""; open_.ev[w] = false; render();
+  db.doc("events/" + id).set(body).catch(() => { offline = true; render(); });
+}
+
+// ---- Tâches ménagères (la logique de proposition est dans scripts/chores-logic.mjs) ----
+const monday = () => { const t = parisNow().slice(0, 10); return addDays(t, -((pd(t).getUTCDay() + 6) % 7)); };
+const weeksBetween = (a, b) => Math.round((pd(b) - pd(a)) / 604800000);
+const choreList = () => Object.entries(chores).filter(([, c]) => c.active !== false).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"));
+const doneN = (cid, p) => Object.values(clog).filter(l => l.chore === cid && l.person === p && l.type === "done").length;
+function choreState(c) {
+  const mon = monday();
+  if (c.kind === "weekly") {
+    const wk = weeksBetween(c.anchor, mon), every = Math.max(1, c.every || 1), sched = wk >= 0 && wk % every === 0;
+    const log = Object.values(clog).find(l => l.chore === c.id && l.week === mon);
+    const gap = wk < 0 ? -wk : every - (wk % every);
+    return { cycle: mon, due: sched && !log, doneBy: sched && log ? log : null, nextWeek: addDays(mon, 7 * (sched ? every : gap)), mon };
+  }
+  return { cycle: String(c.cycle || 0), due: c.needed === true, doneBy: null, mon };
+}
+const offerOf = (c, st) => offers[c.id + "_" + st.cycle];
+function saveOffer(oid, patch) { offers[oid] = { ...offers[oid], ...patch }; render(); if (db) db.doc("offers/" + oid).update(patch).catch(() => {}); }
+function offerBanner() {
+  const mine = choreList().map(c => ({ c, st: choreState(c) })).filter(({ c, st }) => { const o = offerOf(c, st); return st.due && o && o.state === "offering" && o.idx < o.order.length && o.order[o.idx] === me; });
+  return mine.map(({ c, st }) => `<div class="card" style="border-color:var(--red)"><h2>Proposition pour toi</h2><p class="sub">Peux-tu t'occuper de « ${esc(c.name)} » ?</p><div class="row" style="justify-content:flex-start;margin-top:0"><button class="prim" data-caccept="${esc(c.id + "_" + st.cycle)}">Je m'en occupe</button><button class="ghost" data-crefuse="${esc(c.id + "_" + st.cycle)}">Pas cette fois</button></div></div>`).join("");
+}
+function choreCard(c) {
+  const st = choreState(c), o = offerOf(c, st), total = PEOPLE.reduce((n, p) => n + doneN(c.id, p), 0);
+  const wk = c.kind === "weekly" ? `Toutes les ${c.every > 1 ? c.every + " " : ""}semaine${c.every > 1 ? "s" : ""}` : "À réactiver";
+  let body = "";
+  if (st.due) {
+    let line;
+    if (o && o.state === "accepted") line = `<p><b>${esc(o.accepted)}</b> s'en occupe.</p>`;
+    else if (o && (o.state === "exhausted" || o.idx >= o.order.length)) line = `<p><b>Tous ont refusé pour l'instant.</b> Un volontaire peut quand même la faire.</p>`;
+    else if (o && o.state === "offering") line = `<p>Proposé à <b>${esc(o.order[o.idx])}</b>${o.idx ? ` (après ${o.idx} refus ou sans réponse)` : ""}.</p>`;
+    else line = `<p>Une proposition sera envoyée dans quelques minutes à la personne qui l'a le moins faite.</p>`;
+    body = `<div class="state ${o && o.state === "accepted" && o.accepted === me ? "me" : ""}"><p><b>À faire${c.kind === "weekly" ? " cette semaine" : ""}</b></p>${line}<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="prim" data-cdone="${esc(c.id)}">C'est fait, je l'ai faite</button></div><button class="link" data-cskip="${esc(c.id)}">${c.kind === "weekly" ? "Sauter cette semaine" : "Plus nécessaire"}</button></div>`;
+  } else if (c.kind === "weekly") {
+    body = `<div class="state ${st.doneBy ? "ok" : ""}"><p>${st.doneBy ? (st.doneBy.type === "skip" ? "Sautée cette semaine." : `Faite cette semaine par <b>${esc(st.doneBy.person)}</b>.`) : "Rien à faire cette semaine."} Prochaine fois : semaine du ${esc(dayLabel(st.nextWeek).d)}.</p></div>`;
+  } else {
+    body = `<div class="state ok"><p>Rien à faire pour l'instant.</p><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="ghost" data-creact="${esc(c.id)}">Il faut la refaire</button></div></div>`;
+  }
+  return `<section class="card"><h2>${esc(c.name)}</h2><p class="sub">${wk} · faite ${total} fois en tout</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button></section>`;
+}
+function choresView() {
+  const list = choreList();
+  const form = open_.chore ? `<div class="f"><input type="text" data-draft="cName" placeholder="Ex. Acheter papier toilette" maxlength="60" value="${esc(draft.cName)}" aria-label="Nom de la tâche"><select data-draft="cKind" aria-label="Type"><option value="weekly" ${draft.cKind === "weekly" ? "selected" : ""}>Revient toutes les N semaines</option><option value="reset" ${draft.cKind === "reset" ? "selected" : ""}>À réactiver quand il le faut</option></select>${draft.cKind === "weekly" ? `<label>Toutes les <input type="number" min="1" max="52" data-draft="cEvery" value="${esc(draft.cEvery)}" style="width:5em" aria-label="Nombre de semaines"> semaine(s)</label>` : `<label><input type="checkbox" data-draft="cNow" ${draft.cNow ? "checked" : ""}> À faire dès maintenant</label>`}<button class="prim" data-cadd>Créer la tâche</button></div>` : "";
+  const table = list.length ? `<section class="card"><h2>Qui a fait quoi</h2><p class="sub">Celui qui l'a le moins fait reçoit la proposition en premier.</p><div class="scroll"><table><thead><tr><th></th>${list.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${PEOPLE.map(p => `<tr><td><b>${esc(p)}</b></td>${list.map(c => `<td>${doneN(c.id, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : "";
+  return `<section class="card"><h2>Tâches ménagères</h2><p class="sub">${list.length ? "Chaque tâche est proposée à tour de rôle, selon qui l'a le moins faite." : "Aucune tâche pour l'instant. Crée la première."}</p><button class="ghost" data-cform>${open_.chore ? "Fermer" : "Ajouter une tâche"}</button>${form}</section>${list.map(choreCard).join("")}${table}`;
+}
+function addChore() {
+  const name = draft.cName.trim(); if (!name || !db) return;
+  const id = uid(), c = { name, kind: draft.cKind, active: true, by: me, ts: Date.now() };
+  if (c.kind === "weekly") { c.every = Math.max(1, Math.min(52, parseInt(draft.cEvery, 10) || 1)); c.anchor = monday(); }
+  else { c.needed = !!draft.cNow; c.cycle = Date.now(); }
+  chores[id] = c; draft.cName = ""; open_.chore = false; render();
+  db.doc("chores/" + id).set(c).catch(() => { offline = true; render(); });
+}
+function logChore(cid, type) {
+  const c = chores[cid]; if (!c || !db) return;
+  const st = choreState({ id: cid, ...c }), lid = uid(), l = { chore: cid, person: me, type, week: c.kind === "weekly" ? st.mon : null, ts: Date.now() };
+  clog[lid] = l;
+  db.doc("chorelog/" + lid).set(l).catch(() => { offline = true; render(); });
+  if (c.kind === "reset") { chores[cid] = { ...c, needed: false }; db.doc("chores/" + cid).update({ needed: false }).catch(() => {}); }
+  const oid = cid + "_" + st.cycle; if (offers[oid]) saveOffer(oid, { state: "closed", closedBy: me }); else render();
+}
+function setChore(cid, patch) { chores[cid] = { ...chores[cid], ...patch }; render(); if (db) db.doc("chores/" + cid).update(patch).catch(() => {}); }
 
 // Notifications : web (FCM) ou Android natif (plugin Capacitor). Les jetons sont rangés dans tokens/<jeton>.
 const Cap = window.Capacitor, native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
@@ -252,28 +370,53 @@ function toggle(w, i) {
   chains[id] = (chains[id] || Promise.resolve()).then(() => db.doc("votes/" + id).set(body)).catch(() => { offline = true; render(); });
 }
 
-let pendingReopen = null;
+let onYes = null;
 const modal = document.getElementById("modal");
-function askReopen(w) {
-  pendingReopen = w;
-  document.getElementById("mtext").textContent = "La date retenue sera annulée et le sondage de cette semaine recommencera à zéro : chacun devra revoter. Si personne ne réunit tout le monde, la date la plus votée sera retenue 24 h après la relance au plus tôt.";
+function ask(text, yesLabel, fn) {
+  onYes = fn;
+  document.getElementById("mtext").textContent = text;
+  document.getElementById("myes").textContent = yesLabel;
   modal.hidden = false; document.getElementById("mno").focus();
 }
-document.getElementById("mno").onclick = () => { modal.hidden = true; pendingReopen = null; };
-document.getElementById("myes").onclick = () => {
-  const w = pendingReopen; modal.hidden = true; pendingReopen = null;
-  if (!w || !db) return;
-  const body = { status: "open", week: w, reopenedTs: Date.now(), reopenedParis: parisNow(), by: me };
-  decisions[w] = body; render();
-  db.doc("decisions/" + w).set(body).catch(() => { offline = true; render(); });
-};
+function askReopen(w) {
+  ask("La date retenue sera annulée et le sondage de cette semaine recommencera à zéro : chacun devra revoter. Si personne ne réunit tout le monde, la date la plus votée sera retenue 24 h après la relance au plus tôt.", "Oui, relancer le sondage", () => {
+    if (!db) return;
+    const body = { status: "open", week: w, reopenedTs: Date.now(), reopenedParis: parisNow(), by: me };
+    decisions[w] = body; render();
+    db.doc("decisions/" + w).set(body).catch(() => { offline = true; render(); });
+  });
+}
+document.getElementById("mno").onclick = () => { modal.hidden = true; onYes = null; };
+document.getElementById("myes").onclick = () => { const f = onYes; modal.hidden = true; onYes = null; if (f) f(); };
 
 app.addEventListener("click", ev => {
   const n = ev.target.closest("[data-me]"); if (n) { me = n.dataset.me; store.set("coloc.me", me); render(); scrollTo(0, 0); if (pushOn()) syncPush(false).catch(() => {}); return; }
   if (ev.target.closest("[data-push]")) { enablePush(); return; }
   const r = ev.target.closest("[data-reopen]"); if (r) { askReopen(r.dataset.reopen); return; }
-  const d = ev.target.closest("[data-w]"); if (d && !d.disabled) toggle(d.dataset.w, +d.dataset.i);
+  const t = ev.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; store.set("coloc.tab", tab); render(); return; }
+  const g = k => { const el = ev.target.closest("[" + k + "]"); return el ? el.getAttribute(k) : null; };
+  let v;
+  if ((v = g("data-evform")) !== null) { open_.ev[v] = !open_.ev[v]; render(); return; }
+  if ((v = g("data-evadd")) !== null) { addEvent(v); return; }
+  if ((v = g("data-evdel")) !== null) { const e = events[v]; if (e) ask(`Supprimer l'événement « ${e.title} » ?`, "Oui, supprimer", () => { delete events[v]; render(); if (db) db.doc("events/" + v).delete().catch(() => {}); }); return; }
+  if (ev.target.closest("[data-cform]")) { open_.chore = !open_.chore; render(); return; }
+  if (ev.target.closest("[data-cadd]")) { addChore(); return; }
+  if ((v = g("data-cdone")) !== null) { logChore(v, "done"); return; }
+  if ((v = g("data-cskip")) !== null) { const c = chores[v]; if (c) { if (c.kind === "weekly") logChore(v, "skip"); else { setChore(v, { needed: false }); const oid = v + "_" + choreState({ id: v, ...c }).cycle; if (offers[oid]) saveOffer(oid, { state: "closed" }); } } return; }
+  if ((v = g("data-creact")) !== null) { setChore(v, { needed: true, cycle: Date.now() }); return; }
+  if ((v = g("data-caccept")) !== null) { saveOffer(v, { state: "accepted", accepted: me }); return; }
+  if ((v = g("data-crefuse")) !== null) { const o = offers[v]; if (o) saveOffer(v, { idx: o.idx + 1 }); return; }
+  if ((v = g("data-cdel")) !== null) { const c = chores[v]; if (c) ask(`Supprimer la tâche « ${c.name} » ? Elle disparaît de l'écran avec son décompte.`, "Oui, supprimer", () => setChore(v, { active: false })); return; }
+  const d = ev.target.closest("[data-w]"); if (d && d.tagName === "BUTTON" && !d.disabled && d.dataset.i !== undefined) toggle(d.dataset.w, +d.dataset.i);
 });
+app.addEventListener("input", ev => {
+  const el = ev.target.closest("[data-draft]"); if (!el) return;
+  const k = el.dataset.draft, val = el.type === "checkbox" ? el.checked : el.value;
+  if (k === "evTitle" || k === "evDay") draft[k][el.dataset.w] = val; else draft[k] = val;
+  if (k === "cKind") { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); render(); }
+});
+app.addEventListener("focusout", () => { setTimeout(() => { if (dirty) render(); }, 150); });
+
 backBtn.onclick = () => { me = null; store.del("coloc.me"); render(); };
 
 render();
@@ -290,6 +433,8 @@ setInterval(render, 60000);
   const done = () => { if (loaded.v && loaded.d) clearTimeout(timer); render(); };
   db.collection("votes").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); votes = o; if (!s.metadata.fromCache) loaded.v = true; done(); }, () => { offline = true; render(); });
   db.collection("decisions").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); decisions = o; if (!s.metadata.fromCache) loaded.d = true; done(); }, () => { offline = true; render(); });
+  const sub = (c, set) => db.collection(c).onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); set(o); render(); }, () => {});
+  sub("events", o => { events = o; }); sub("chores", o => { chores = o; }); sub("chorelog", o => { clog = o; }); sub("offers", o => { offers = o; });
   render();
   if (me && pushOn()) syncPush(false).catch(() => {});
 })();
