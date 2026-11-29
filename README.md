@@ -1,4 +1,4 @@
-# Repas de la coloc
+# Le Palais App
 
 Sondage hebdomadaire pour choisir le jour du repas commun. Site installable + APK Android, votes partagés via Firebase (Firestore).
 
@@ -25,7 +25,7 @@ Limites : GitHub peut retarder une exécution de quelques minutes et suspend les
 ## 2. GitHub
 Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → Source : GitHub Actions. Deux workflows se lancent :
 - **Site web** : l'adresse du site s'affiche dans l'onglet Actions.
-- **APK Android** : fichier `repas-coloc.apk` dans Releases (« APK Android »).
+- **APK Android** : fichier `le-palais-app.apk` dans Releases (« APK Android »).
 
 ## Installer
 - Android : télécharger l'APK, autoriser les sources inconnues, installer.
@@ -41,3 +41,6 @@ Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → S
 
 ## Signature de l'APK
 Pour que chaque nouvelle APK s'installe par-dessus la précédente, le workflow signe avec une clé stable : le secret GitHub `ANDROID_DEBUG_KEYSTORE_B64` contient un fichier `debug.keystore` (alias `androiddebugkey`, mot de passe `android`) encodé en base64. À ne jamais changer : une autre clé oblige à désinstaller l'appli avant de réinstaller.
+
+## APK : coquille qui charge le site
+L'APK ne contient que l'enveloppe Android : elle ouvre `https://fcomitini99.github.io/Coloc/`. Toute mise à jour du site (push sur `main`) est visible au prochain lancement, sans réinstaller. Il faut un APK neuf seulement si on change le plugin natif, l'icône ou le nom.

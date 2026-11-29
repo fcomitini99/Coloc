@@ -1,6 +1,15 @@
 {
   "appId": "fr.coloc.repas",
-  "appName": "Repas coloc",
+  "appName": "Le Palais App",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "url": "https://fcomitini99.github.io/Coloc/",
+    "cleartext": false,
+    "allowNavigation": [
+      "fcomitini99.github.io"
+    ]
+  }
 }
