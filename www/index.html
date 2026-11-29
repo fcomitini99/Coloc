@@ -314,12 +314,12 @@ function choreCard(c) {
   let body = "";
   if (st.due) {
     let line;
-    if (o && o.state === "accepted") line = `<p><b>${esc(o.accepted)}</b> s'en occupe${o.volunteer ? " (volontaire" + (o.replaced ? " à la place de " + esc(o.replaced) : "") + ")" : ""}.</p>`;
+    if (o && o.state === "accepted") line = `<p>À faire par <b>${esc(o.accepted)}</b>${o.volunteer ? " (volontaire" + (o.replaced ? " à la place de " + esc(o.replaced) : "") + ")" : ""}. Le compteur monte quand la tâche est marquée « C'est fait ».</p>`;
     else if (o && (o.state === "exhausted" || o.idx >= o.order.length)) line = `<p><b>Tous ont refusé pour l'instant.</b> Un volontaire peut quand même la faire.</p>`;
     else if (o && o.state === "offering") line = `<p>Proposé à <b>${esc(o.order[o.idx])}</b>${o.idx ? ` (après ${o.idx} refus ou sans réponse)` : ""}.</p>`;
     else line = `<p>Une proposition sera envoyée dans quelques minutes à la personne qui l'a le moins faite.</p>`;
     const prop = o && o.state === "offering" && o.idx < o.order.length ? o.order[o.idx] : null, open = !o || o.state !== "accepted" || o.accepted !== me;
-    const extra = (prop && prop !== me ? `<button class="ghost" data-crefuse="${esc(o.chore + "_" + o.cycle)}">Refuser à la place de ${esc(prop)}</button>` : "") + (open && !(o && o.state === "accepted") ? `<button class="ghost" data-cvol="${esc(c.id)}">Je me porte volontaire</button>` : "");
+    const extra = (open && !(o && o.state === "accepted") ? `<button class="ghost" data-cvol="${esc(c.id)}">Je me porte volontaire</button>` : "");
     body = `<div class="state ${o && o.state === "accepted" && o.accepted === me ? "me" : ""}"><p><b>${st.overdue ? "En retard" : "À faire" + (c.kind === "weekly" ? " cette semaine" : "")}</b></p>${line}<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="prim" data-cdone="${esc(c.id)}">C'est fait, je l'ai faite</button>${extra}</div><button class="link" data-cskip="${esc(c.id)}">${c.kind === "weekly" ? "Sauter pour cette semaine" : "Plus nécessaire"}</button></div>`;
   } else if (c.kind === "weekly") {
     body = `<div class="state ${st.doneBy ? "ok" : ""}"><p>${st.early ? "Commence" : st.doneBy ? (st.doneBy.type === "skip" ? "Sautée pour cette fois." : `Faite par <b>${esc(st.doneBy.person)}</b>.`) : "Rien à faire pour l'instant."} Prochaine fois : semaine du ${esc(dayLabel(st.nextWeek).d)}.</p></div>`;
