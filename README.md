@@ -38,3 +38,6 @@ Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → S
 - **Suppression douce** : une tâche supprimée garde son historique ; en recréer une du même nom la retrouve (liste « Tâches supprimées » pour la rétablir).
 - **Priorité** : bouton « Prioritaire » (en haut de liste) ; une tâche périodique non faite devient « En retard » et monte aussi, sauf « Sauter pour cette semaine ».
 - **Prévenir tout le monde** : bouton par tâche (confirmation), notification envoyée à toute la coloc.
+
+## Signature de l'APK
+Pour que chaque nouvelle APK s'installe par-dessus la précédente, le workflow signe avec une clé stable : le secret GitHub `ANDROID_DEBUG_KEYSTORE_B64` contient un fichier `debug.keystore` (alias `androiddebugkey`, mot de passe `android`) encodé en base64. À ne jamais changer : une autre clé oblige à désinstaller l'appli avant de réinstaller.
