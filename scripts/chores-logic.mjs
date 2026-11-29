@@ -34,7 +34,8 @@ export function debtOrder(choreId, logs, rand = Math.random, chores = {}) {
   for (const l of Object.values(logs)) if (ids.includes(l.chore) && l.type === "done" && l.person in count) count[l.person]++;
   const shuffled = [...PEOPLE];                                    // tirage au hasard entre égaux (Fisher-Yates)
   for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
-  return shuffled.sort((a, b) => count[a] - count[b]);            // tri stable : le moins actif d'abord
+  const ex = (chores[choreId] || {}).exempt || [];                // personnes exemptées de cette tâche
+  return shuffled.filter(p => !ex.includes(p)).sort((a, b) => count[a] - count[b]);            // tri stable : le moins actif d'abord
 }
 
 export function planChores({ now, nowMs, chores, logs, offers, sent, broadcasts = {}, rand = Math.random }) {
@@ -58,6 +59,8 @@ export function planChores({ now, nowMs, chores, logs, offers, sent, broadcasts 
     if (!c || c.active === false) { upd(oid, { state: "closed" }); continue; }
     if (c.kind === "weekly" && (o.cycle !== dueInfo(c, thisMon, now).cycle || Object.values(logs).some(l => l.chore === o.chore && l.week && l.week >= o.cycle))) { upd(oid, { state: "closed" }); continue; }
     if (c.kind === "reset" && c.needed !== true) { upd(oid, { state: "closed" }); continue; }
+    const ex = c.exempt || [];
+    while (o.idx < o.order.length && ex.includes(o.order[o.idx])) { o.idx++; upd(oid, { idx: o.idx }); }   // exemption posée après coup : on saute
     if (o.idx >= o.order.length) {
       upd(oid, { state: "exhausted" });
       if (!sent.has("exh_" + oid)) out.notifs.push({ key: "exh_" + oid, to: PEOPLE, title: "Tous ont refusé", body: `Personne n'a pris « ${o.name} ». Un volontaire peut encore la faire dans l'app.` });
