@@ -8,4 +8,4 @@ self.FIREBASE_CONFIG = {
   appId: "1:443613460138:web:45bdc322b25e44dcce02d3"
 };
 // Clé Web Push (Firebase → Paramètres → Cloud Messaging → Certificats Web Push → Générer une paire de clés).
-self.FIREBASE_VAPID_KEY = "COLLER_ICI";
+self.FIREBASE_VAPID_KEY = "BC8ubYoZWdOHulZLXI04CvFu-zoLXTkhRMYIscM2kvr5niDzSvNG5oLk6WUr48PntTVyAJIGPkx6argpWL9cFrk";
