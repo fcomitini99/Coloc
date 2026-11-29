@@ -297,7 +297,8 @@ function choreCard(c) {
   const st = choreState(c), o = offerOf(c, st), total = PEOPLE.reduce((n, p) => n + doneN(c.id, p), 0);
   const wk = c.kind === "weekly" ? `Toutes les ${c.every > 1 ? c.every + " " : ""}semaine${c.every > 1 ? "s" : ""}` : "À réactiver";
   const badges = (c.priority === true ? `<span class="badge">Prioritaire</span>` : "") + (st.overdue ? `<span class="badge">En retard</span>` : "");
-  const recent = Object.values(bcs).some(b => b.chore === c.id && Date.now() - (b.ts || 0) < 3600000);
+  const lastBc = Math.max(0, ...Object.values(bcs).filter(b => b.chore === c.id).map(b => b.ts || 0));
+  const waitMin = Math.max(0, Math.ceil((lastBc + 6 * 3600000 - Date.now()) / 60000)), recent = lastBc > 0 && waitMin > 0;
   let body = "";
   if (st.due) {
     let line;
@@ -311,11 +312,11 @@ function choreCard(c) {
   } else {
     body = `<div class="state ok"><p>Rien à faire pour l'instant.</p><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="ghost" data-creact="${esc(c.id)}">Il faut la refaire</button></div></div>`;
   }
-  return `<section class="card ${isPrio(c, st) ? "prio" : ""}"><h2>${esc(c.name)}${badges}</h2><p class="sub">${wk} · faite ${total} fois en tout</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="ghost" data-cbc="${esc(c.id)}" ${recent ? "disabled" : ""}>${recent ? "Coloc déjà prévenue" : "Prévenir tout le monde"}</button><button class="ghost" data-cprio="${esc(c.id)}">${c.priority === true ? "Retirer la priorité" : "Prioritaire"}</button></div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button></section>`;
+  return `<section class="card ${isPrio(c, st) ? "prio" : ""}"><h2>${esc(c.name)}${badges}</h2><p class="sub">${wk} · faite ${total} fois en tout</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="ghost" data-cbc="${esc(c.id)}" ${recent ? "disabled" : ""}>${recent ? "Prévenir à nouveau dans " + Math.floor(waitMin / 60) + " h " + String(waitMin % 60).padStart(2, "0") : lastBc ? "Prévenir à nouveau" : "Prévenir tout le monde"}</button><button class="ghost" data-cprio="${esc(c.id)}">${c.priority === true ? "Retirer la priorité" : "Prioritaire"}</button></div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button></section>`;
 }
 function choresView() {
   const list = choreList().map(c => ({ c, st: choreState(c) })).sort((a, b) => (isPrio(b.c, b.st) - isPrio(a.c, a.st)) || (b.st.due - a.st.due) || (a.c.name || "").localeCompare(b.c.name || "", "fr")).map(x => x.c);
-  const gone = Object.entries(chores).filter(([, c]) => c.active === false).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"));
+  const gone = Object.entries(chores).filter(([id, c]) => c.active === false && PEOPLE.some(p => doneN(id, p) > 0)).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"));
   const form = open_.chore ? `<div class="f"><input type="text" data-draft="cName" placeholder="Ex. Acheter papier toilette" maxlength="60" value="${esc(draft.cName)}" aria-label="Nom de la tâche"><select data-draft="cKind" aria-label="Type"><option value="weekly" ${draft.cKind === "weekly" ? "selected" : ""}>Revient toutes les N semaines</option><option value="reset" ${draft.cKind === "reset" ? "selected" : ""}>À réactiver quand il le faut</option></select>${draft.cKind === "weekly" ? `<label>Toutes les <input type="number" min="1" max="52" data-draft="cEvery" value="${esc(draft.cEvery)}" style="width:5em" aria-label="Nombre de semaines"> semaine(s)</label>` : `<label><input type="checkbox" data-draft="cNow" ${draft.cNow ? "checked" : ""}> À faire dès maintenant</label>`}<button class="prim" data-cadd>Créer la tâche</button></div>` : "";
   const table = list.length ? `<section class="card"><h2>Qui a fait quoi</h2><p class="sub">Celui qui l'a le moins fait reçoit la proposition en premier.</p><div class="scroll"><table><thead><tr><th></th>${list.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${PEOPLE.map(p => `<tr><td><b>${esc(p)}</b></td>${list.map(c => `<td>${doneN(c.id, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : "";
   const hist = gone.length ? `<section class="card"><h2>Tâches supprimées</h2><p class="sub">L'historique est conservé. Recréer une tâche du même nom la retrouve avec ses compteurs.</p><button class="ghost" data-chist>${open_.hist ? "Masquer" : "Afficher (" + gone.length + ")"}</button>${open_.hist ? gone.map(c => `<div class="sec"><div class="evl"><b>${esc(c.name)}</b><button class="ghost" data-crestore="${esc(c.id)}">Rétablir</button></div><div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div></div>`).join("") : ""}</section>` : "";
@@ -428,7 +429,10 @@ app.addEventListener("click", ev => {
   if ((v = g("data-creact")) !== null) { setChore(v, { needed: true, cycle: Date.now() }); return; }
   if ((v = g("data-caccept")) !== null) { saveOffer(v, { state: "accepted", accepted: me }); return; }
   if ((v = g("data-crefuse")) !== null) { const o = offers[v]; if (o) saveOffer(v, { idx: o.idx + 1 }); return; }
-  if ((v = g("data-cdel")) !== null) { const c = chores[v]; if (c) ask(`Supprimer la tâche « ${c.name} » ? L'historique est conservé : si tu recrées une tâche du même nom, elle retrouvera ses compteurs.`, "Oui, supprimer", () => setChore(v, { active: false })); return; }
+  if ((v = g("data-cdel")) !== null) { const c = chores[v]; if (c) ask(`Supprimer la tâche « ${c.name} » ? Si elle a déjà été faite, son historique est conservé : en recréer une du même nom la retrouvera avec ses compteurs.`, "Oui, supprimer", () => {
+    if (!PEOPLE.some(p => doneN(v, p) > 0)) { delete chores[v]; render(); if (db) db.doc("chores/" + v).delete().catch(() => {}); }   // jamais faite : rien à garder
+    else setChore(v, { active: false });
+  }); return; }
   if ((v = g("data-cprio")) !== null) { const c = chores[v]; if (c) setChore(v, { priority: c.priority !== true }); return; }
   if ((v = g("data-cbc")) !== null) { const c = chores[v]; if (c) ask(`Envoyer une notification à toute la coloc pour « ${c.name} » ?`, "Oui, prévenir tout le monde", () => { const id = uid(), b = { chore: v, name: c.name, by: me, ts: Date.now() }; bcs[id] = b; render(); if (db) db.doc("broadcasts/" + id).set(b).catch(() => {}); }); return; }
   if (ev.target.closest("[data-chist]")) { open_.hist = !open_.hist; render(); return; }
