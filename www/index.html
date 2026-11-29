@@ -99,6 +99,9 @@ input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px sol
 .chips span{background:var(--bar);border-radius:999px;padding:3px 10px;font-size:14px;white-space:nowrap}
 .chips b{font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
+.badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:500;margin-left:8px;vertical-align:middle}
+.card.prio{border-color:var(--red);border-width:2px}
+.ghost[disabled]{opacity:.55;cursor:default}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:6px 8px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
@@ -143,10 +146,10 @@ const list = a => a.length ? a.map(esc).join(", ") : "personne";
 let me = PEOPLE.includes(store.get("coloc.me")) ? store.get("coloc.me") : null;
 let votes = {}, decisions = {}, db = null, loaded = {v:false, d:false}, offline = false;
 const writing = {}, chains = {};
-let events = {}, chores = {}, clog = {}, offers = {};
+let events = {}, chores = {}, clog = {}, offers = {}, bcs = {}, choreMsg = "";
 let tab = store.get("coloc.tab") === "menage" ? "menage" : "repas";
 const draft = { evTitle: {}, evDay: {}, cName: "", cKind: "weekly", cEvery: 1, cNow: true };
-const open_ = { ev: {}, chore: false };
+const open_ = { ev: {}, chore: false, hist: false };
 
 function weeksNow() {
   const now = parisNow(), today = now.slice(0, 10), dow = pd(today).getUTCDay(), start = addDays(today, -((dow + 6) % 7));
@@ -268,15 +271,20 @@ const monday = () => { const t = parisNow().slice(0, 10); return addDays(t, -((p
 const weeksBetween = (a, b) => Math.round((pd(b) - pd(a)) / 604800000);
 const choreList = () => Object.entries(chores).filter(([, c]) => c.active !== false).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"));
 const doneN = (cid, p) => Object.values(clog).filter(l => l.chore === cid && l.person === p && l.type === "done").length;
+// Tâche périodique : le dernier lundi « prévu » (ls) est à faire tant qu'aucun relevé (fait ou sauté) ne date de ce lundi ou d'après.
+// Elle est en retard si ce lundi est passé, ou si le passage précédent n'a pas été fait non plus.
 function choreState(c) {
   const mon = monday();
   if (c.kind === "weekly") {
-    const wk = weeksBetween(c.anchor, mon), every = Math.max(1, c.every || 1), sched = wk >= 0 && wk % every === 0;
-    const log = Object.values(clog).find(l => l.chore === c.id && l.week === mon);
-    const gap = wk < 0 ? -wk : every - (wk % every);
-    return { cycle: mon, due: sched && !log, doneBy: sched && log ? log : null, nextWeek: addDays(mon, 7 * (sched ? every : gap)), mon };
+    const wk = weeksBetween(c.anchor, mon), every = Math.max(1, c.every || 1);
+    if (wk < 0) return { cycle: mon, due: false, overdue: false, doneBy: null, nextWeek: c.anchor, mon, early: true };
+    const ls = addDays(mon, -7 * (wk % every)), prev = addDays(ls, -7 * every);
+    const logs = Object.values(clog).filter(l => l.chore === c.id && l.week && l.week >= ls).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const prevOpen = prev >= c.anchor && !Object.values(clog).some(l => l.chore === c.id && l.week && l.week >= prev);
+    const pending = !logs.length;
+    return { cycle: ls, due: pending, overdue: pending && (ls < mon || prevOpen), doneBy: logs[0] || null, nextWeek: addDays(ls, 7 * every), mon, thisWeek: ls === mon };
   }
-  return { cycle: String(c.cycle || 0), due: c.needed === true, doneBy: null, mon };
+  return { cycle: String(c.cycle || 0), due: c.needed === true, overdue: false, doneBy: null, mon };
 }
 const offerOf = (c, st) => offers[c.id + "_" + st.cycle];
 function saveOffer(oid, patch) { offers[oid] = { ...offers[oid], ...patch }; render(); if (db) db.doc("offers/" + oid).update(patch).catch(() => {}); }
@@ -284,9 +292,12 @@ function offerBanner() {
   const mine = choreList().map(c => ({ c, st: choreState(c) })).filter(({ c, st }) => { const o = offerOf(c, st); return st.due && o && o.state === "offering" && o.idx < o.order.length && o.order[o.idx] === me; });
   return mine.map(({ c, st }) => `<div class="card" style="border-color:var(--red)"><h2>Proposition pour toi</h2><p class="sub">Peux-tu t'occuper de « ${esc(c.name)} » ?</p><div class="row" style="justify-content:flex-start;margin-top:0"><button class="prim" data-caccept="${esc(c.id + "_" + st.cycle)}">Je m'en occupe</button><button class="ghost" data-crefuse="${esc(c.id + "_" + st.cycle)}">Pas cette fois</button></div></div>`).join("");
 }
+const isPrio = (c, st) => c.priority === true || st.overdue;
 function choreCard(c) {
   const st = choreState(c), o = offerOf(c, st), total = PEOPLE.reduce((n, p) => n + doneN(c.id, p), 0);
   const wk = c.kind === "weekly" ? `Toutes les ${c.every > 1 ? c.every + " " : ""}semaine${c.every > 1 ? "s" : ""}` : "À réactiver";
+  const badges = (c.priority === true ? `<span class="badge">Prioritaire</span>` : "") + (st.overdue ? `<span class="badge">En retard</span>` : "");
+  const recent = Object.values(bcs).some(b => b.chore === c.id && Date.now() - (b.ts || 0) < 3600000);
   let body = "";
   if (st.due) {
     let line;
@@ -294,31 +305,42 @@ function choreCard(c) {
     else if (o && (o.state === "exhausted" || o.idx >= o.order.length)) line = `<p><b>Tous ont refusé pour l'instant.</b> Un volontaire peut quand même la faire.</p>`;
     else if (o && o.state === "offering") line = `<p>Proposé à <b>${esc(o.order[o.idx])}</b>${o.idx ? ` (après ${o.idx} refus ou sans réponse)` : ""}.</p>`;
     else line = `<p>Une proposition sera envoyée dans quelques minutes à la personne qui l'a le moins faite.</p>`;
-    body = `<div class="state ${o && o.state === "accepted" && o.accepted === me ? "me" : ""}"><p><b>À faire${c.kind === "weekly" ? " cette semaine" : ""}</b></p>${line}<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="prim" data-cdone="${esc(c.id)}">C'est fait, je l'ai faite</button></div><button class="link" data-cskip="${esc(c.id)}">${c.kind === "weekly" ? "Sauter cette semaine" : "Plus nécessaire"}</button></div>`;
+    body = `<div class="state ${o && o.state === "accepted" && o.accepted === me ? "me" : ""}"><p><b>${st.overdue ? "En retard" : "À faire" + (c.kind === "weekly" ? " cette semaine" : "")}</b></p>${line}<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="prim" data-cdone="${esc(c.id)}">C'est fait, je l'ai faite</button></div><button class="link" data-cskip="${esc(c.id)}">${c.kind === "weekly" ? "Sauter pour cette semaine" : "Plus nécessaire"}</button></div>`;
   } else if (c.kind === "weekly") {
-    body = `<div class="state ${st.doneBy ? "ok" : ""}"><p>${st.doneBy ? (st.doneBy.type === "skip" ? "Sautée cette semaine." : `Faite cette semaine par <b>${esc(st.doneBy.person)}</b>.`) : "Rien à faire cette semaine."} Prochaine fois : semaine du ${esc(dayLabel(st.nextWeek).d)}.</p></div>`;
+    body = `<div class="state ${st.doneBy ? "ok" : ""}"><p>${st.early ? "Commence" : st.doneBy ? (st.doneBy.type === "skip" ? "Sautée pour cette fois." : `Faite par <b>${esc(st.doneBy.person)}</b>.`) : "Rien à faire pour l'instant."} Prochaine fois : semaine du ${esc(dayLabel(st.nextWeek).d)}.</p></div>`;
   } else {
     body = `<div class="state ok"><p>Rien à faire pour l'instant.</p><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="ghost" data-creact="${esc(c.id)}">Il faut la refaire</button></div></div>`;
   }
-  return `<section class="card"><h2>${esc(c.name)}</h2><p class="sub">${wk} · faite ${total} fois en tout</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button></section>`;
+  return `<section class="card ${isPrio(c, st) ? "prio" : ""}"><h2>${esc(c.name)}${badges}</h2><p class="sub">${wk} · faite ${total} fois en tout</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="ghost" data-cbc="${esc(c.id)}" ${recent ? "disabled" : ""}>${recent ? "Coloc déjà prévenue" : "Prévenir tout le monde"}</button><button class="ghost" data-cprio="${esc(c.id)}">${c.priority === true ? "Retirer la priorité" : "Prioritaire"}</button></div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button></section>`;
 }
 function choresView() {
-  const list = choreList();
+  const list = choreList().map(c => ({ c, st: choreState(c) })).sort((a, b) => (isPrio(b.c, b.st) - isPrio(a.c, a.st)) || (b.st.due - a.st.due) || (a.c.name || "").localeCompare(b.c.name || "", "fr")).map(x => x.c);
+  const gone = Object.entries(chores).filter(([, c]) => c.active === false).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"));
   const form = open_.chore ? `<div class="f"><input type="text" data-draft="cName" placeholder="Ex. Acheter papier toilette" maxlength="60" value="${esc(draft.cName)}" aria-label="Nom de la tâche"><select data-draft="cKind" aria-label="Type"><option value="weekly" ${draft.cKind === "weekly" ? "selected" : ""}>Revient toutes les N semaines</option><option value="reset" ${draft.cKind === "reset" ? "selected" : ""}>À réactiver quand il le faut</option></select>${draft.cKind === "weekly" ? `<label>Toutes les <input type="number" min="1" max="52" data-draft="cEvery" value="${esc(draft.cEvery)}" style="width:5em" aria-label="Nombre de semaines"> semaine(s)</label>` : `<label><input type="checkbox" data-draft="cNow" ${draft.cNow ? "checked" : ""}> À faire dès maintenant</label>`}<button class="prim" data-cadd>Créer la tâche</button></div>` : "";
   const table = list.length ? `<section class="card"><h2>Qui a fait quoi</h2><p class="sub">Celui qui l'a le moins fait reçoit la proposition en premier.</p><div class="scroll"><table><thead><tr><th></th>${list.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${PEOPLE.map(p => `<tr><td><b>${esc(p)}</b></td>${list.map(c => `<td>${doneN(c.id, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : "";
-  return `<section class="card"><h2>Tâches ménagères</h2><p class="sub">${list.length ? "Chaque tâche est proposée à tour de rôle, selon qui l'a le moins faite." : "Aucune tâche pour l'instant. Crée la première."}</p><button class="ghost" data-cform>${open_.chore ? "Fermer" : "Ajouter une tâche"}</button>${form}</section>${list.map(choreCard).join("")}${table}`;
+  const hist = gone.length ? `<section class="card"><h2>Tâches supprimées</h2><p class="sub">L'historique est conservé. Recréer une tâche du même nom la retrouve avec ses compteurs.</p><button class="ghost" data-chist>${open_.hist ? "Masquer" : "Afficher (" + gone.length + ")"}</button>${open_.hist ? gone.map(c => `<div class="sec"><div class="evl"><b>${esc(c.name)}</b><button class="ghost" data-crestore="${esc(c.id)}">Rétablir</button></div><div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div></div>`).join("") : ""}</section>` : "";
+  return `<section class="card"><h2>Tâches ménagères</h2><p class="sub">${list.length ? "Chaque tâche est proposée à tour de rôle, selon qui l'a le moins faite. Les tâches prioritaires et en retard passent en haut." : "Aucune tâche pour l'instant. Crée la première."}</p>${choreMsg ? `<p class="state ok" style="margin:0 0 10px">${esc(choreMsg)}</p>` : ""}<button class="ghost" data-cform>${open_.chore ? "Fermer" : "Ajouter une tâche"}</button>${form}</section>${list.map(choreCard).join("")}${table}${hist}`;
 }
+const norm = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 function addChore() {
   const name = draft.cName.trim(); if (!name || !db) return;
-  const id = uid(), c = { name, kind: draft.cKind, active: true, by: me, ts: Date.now() };
-  if (c.kind === "weekly") { c.every = Math.max(1, Math.min(52, parseInt(draft.cEvery, 10) || 1)); c.anchor = monday(); }
+  const same = Object.entries(chores).find(([, c]) => norm(c.name) === norm(name));
+  const c = { name, kind: draft.cKind, active: true, by: me, ts: Date.now() };
+  if (c.kind === "weekly") { c.every = Math.max(1, Math.min(52, parseInt(draft.cEvery, 10) || 1)); c.anchor = monday(); c.needed = false; }
   else { c.needed = !!draft.cNow; c.cycle = Date.now(); }
-  chores[id] = c; draft.cName = ""; open_.chore = false; render();
+  if (same && same[1].active !== false) { choreMsg = "Une tâche porte déjà ce nom."; render(); return; }
+  if (same) {   // tâche supprimée du même nom : on la retrouve, avec tout son historique
+    const id = same[0]; chores[id] = { ...same[1], ...c }; choreMsg = `« ${name} » est de retour avec son historique.`;
+    draft.cName = ""; open_.chore = false; render();
+    db.doc("chores/" + id).update(c).catch(() => { offline = true; render(); });
+    return;
+  }
+  const id = uid(); choreMsg = ""; chores[id] = c; draft.cName = ""; open_.chore = false; render();
   db.doc("chores/" + id).set(c).catch(() => { offline = true; render(); });
 }
 function logChore(cid, type) {
   const c = chores[cid]; if (!c || !db) return;
-  const st = choreState({ id: cid, ...c }), lid = uid(), l = { chore: cid, person: me, type, week: c.kind === "weekly" ? st.mon : null, ts: Date.now() };
+  const st = choreState({ id: cid, ...c }), lid = uid(), l = { chore: cid, person: me, type, week: c.kind === "weekly" ? st.cycle : null, ts: Date.now() };
   clog[lid] = l;
   db.doc("chorelog/" + lid).set(l).catch(() => { offline = true; render(); });
   if (c.kind === "reset") { chores[cid] = { ...c, needed: false }; db.doc("chores/" + cid).update({ needed: false }).catch(() => {}); }
@@ -406,7 +428,11 @@ app.addEventListener("click", ev => {
   if ((v = g("data-creact")) !== null) { setChore(v, { needed: true, cycle: Date.now() }); return; }
   if ((v = g("data-caccept")) !== null) { saveOffer(v, { state: "accepted", accepted: me }); return; }
   if ((v = g("data-crefuse")) !== null) { const o = offers[v]; if (o) saveOffer(v, { idx: o.idx + 1 }); return; }
-  if ((v = g("data-cdel")) !== null) { const c = chores[v]; if (c) ask(`Supprimer la tâche « ${c.name} » ? Elle disparaît de l'écran avec son décompte.`, "Oui, supprimer", () => setChore(v, { active: false })); return; }
+  if ((v = g("data-cdel")) !== null) { const c = chores[v]; if (c) ask(`Supprimer la tâche « ${c.name} » ? L'historique est conservé : si tu recrées une tâche du même nom, elle retrouvera ses compteurs.`, "Oui, supprimer", () => setChore(v, { active: false })); return; }
+  if ((v = g("data-cprio")) !== null) { const c = chores[v]; if (c) setChore(v, { priority: c.priority !== true }); return; }
+  if ((v = g("data-cbc")) !== null) { const c = chores[v]; if (c) ask(`Envoyer une notification à toute la coloc pour « ${c.name} » ?`, "Oui, prévenir tout le monde", () => { const id = uid(), b = { chore: v, name: c.name, by: me, ts: Date.now() }; bcs[id] = b; render(); if (db) db.doc("broadcasts/" + id).set(b).catch(() => {}); }); return; }
+  if (ev.target.closest("[data-chist]")) { open_.hist = !open_.hist; render(); return; }
+  if ((v = g("data-crestore")) !== null) { const c = chores[v]; if (c) { choreMsg = `« ${c.name} » est de retour avec son historique.`; setChore(v, { active: true }); } return; }
   const d = ev.target.closest("[data-w]"); if (d && d.tagName === "BUTTON" && !d.disabled && d.dataset.i !== undefined) toggle(d.dataset.w, +d.dataset.i);
 });
 app.addEventListener("input", ev => {
@@ -434,7 +460,7 @@ setInterval(render, 60000);
   db.collection("votes").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); votes = o; if (!s.metadata.fromCache) loaded.v = true; done(); }, () => { offline = true; render(); });
   db.collection("decisions").onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); decisions = o; if (!s.metadata.fromCache) loaded.d = true; done(); }, () => { offline = true; render(); });
   const sub = (c, set) => db.collection(c).onSnapshot(s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); set(o); render(); }, () => {});
-  sub("events", o => { events = o; }); sub("chores", o => { chores = o; }); sub("chorelog", o => { clog = o; }); sub("offers", o => { offers = o; });
+  sub("events", o => { events = o; }); sub("chores", o => { chores = o; }); sub("chorelog", o => { clog = o; }); sub("offers", o => { offers = o; }); sub("broadcasts", o => { bcs = o; });
   render();
   if (me && pushOn()) syncPush(false).catch(() => {});
 })();

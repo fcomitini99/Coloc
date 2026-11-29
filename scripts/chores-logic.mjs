@@ -13,8 +13,11 @@ export const weeksBetween = (a, b) => Math.round((new Date(b + "T00:00:00Z") - n
 
 export function dueInfo(c, thisMon, now) {
   if (c.kind === "weekly") {
+    // cycle = dernier lundi « prévu » ; il reste à faire (donc éventuellement en retard) tant qu'aucun relevé ne date de ce lundi ou d'après
     const wk = weeksBetween(c.anchor, thisMon), every = Math.max(1, c.every || 1);
-    return { due: wk >= 0 && wk % every === 0 && now >= thisMon + "T09:00", cycle: thisMon };
+    if (wk < 0) return { due: false, cycle: thisMon };
+    const ls = addDays(thisMon, -7 * (wk % every));
+    return { due: now >= ls + "T09:00", cycle: ls };
   }
   return { due: c.needed === true, cycle: String(c.cycle || 0) };
 }
@@ -27,7 +30,7 @@ export function debtOrder(choreId, logs, rand = Math.random) {
   return shuffled.sort((a, b) => count[a] - count[b]);            // tri stable : le moins actif d'abord
 }
 
-export function planChores({ now, nowMs, chores, logs, offers, sent, rand = Math.random }) {
+export function planChores({ now, nowMs, chores, logs, offers, sent, broadcasts = {}, rand = Math.random }) {
   const thisMon = mondayOf(now.slice(0, 10));
   const out = { offerWrites: [], notifs: [] };
   const all = { ...offers };
@@ -35,7 +38,7 @@ export function planChores({ now, nowMs, chores, logs, offers, sent, rand = Math
     if (c.active === false) continue;
     const { due, cycle } = dueInfo(c, thisMon, now);
     const oid = id + "_" + cycle;
-    const done = c.kind === "weekly" && Object.values(logs).some(l => l.chore === id && l.week === cycle);
+    const done = c.kind === "weekly" && Object.values(logs).some(l => l.chore === id && l.week && l.week >= cycle);
     if (due && !done && !all[oid]) {
       const o = { chore: id, name: c.name, cycle, order: debtOrder(id, logs, rand), idx: 0, state: "offering", notifiedIdx: -1, createdAt: nowMs };
       all[oid] = o; out.offerWrites.push({ id: oid, data: o });
@@ -46,7 +49,7 @@ export function planChores({ now, nowMs, chores, logs, offers, sent, rand = Math
     if (o.state !== "offering") continue;
     const c = chores[o.chore];
     if (!c || c.active === false) { upd(oid, { state: "closed" }); continue; }
-    if (c.kind === "weekly" && Object.values(logs).some(l => l.chore === o.chore && l.week === o.cycle)) { upd(oid, { state: "closed" }); continue; }
+    if (c.kind === "weekly" && (o.cycle !== dueInfo(c, thisMon, now).cycle || Object.values(logs).some(l => l.chore === o.chore && l.week && l.week >= o.cycle))) { upd(oid, { state: "closed" }); continue; }
     if (c.kind === "reset" && c.needed !== true) { upd(oid, { state: "closed" }); continue; }
     if (o.idx >= o.order.length) {
       upd(oid, { state: "exhausted" });
@@ -58,6 +61,12 @@ export function planChores({ now, nowMs, chores, logs, offers, sent, rand = Math
     } else if (o.offeredAt && nowMs - o.offeredAt >= DAY) {
       upd(oid, { idx: o.idx + 1 });                               // sans réponse en 24 h : au suivant
     }
+  }
+  // « Prévenir tout le monde » : un bouton de l'app écrit broadcasts/<id>
+  for (const [bid, b] of Object.entries(broadcasts)) {
+    if (sent.has("bc_" + bid)) continue;
+    const recent = nowMs - (b.ts || 0) < 2 * DAY;
+    out.notifs.push({ key: "bc_" + bid, to: recent ? PEOPLE : [], title: `${b.by} demande un coup de main`, body: `« ${b.name} » : ouvre l'app, onglet Ménage.` });
   }
   return out;
 }

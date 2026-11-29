@@ -35,3 +35,6 @@ Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → S
 - **Événements** : ajoutés dans l'onglet Repas, affichés à côté du jour dans la liste de la semaine.
 - **Tâches** (onglet Ménage) : « toutes les N semaines » ou « à réactiver ». Chaque tâche est proposée à celui qui l'a le moins faite (égalité : tirage au sort), puis au suivant s'il refuse ou ne répond pas en 24 h. Si tous refusent, l'app et une notification l'indiquent. Logique : `scripts/chores-logic.mjs`, envoyée par le même workflow « Notifications » (toutes les 15 min).
 - Après changement de `firestore.rules` : `firebase deploy --only firestore:rules`.
+- **Suppression douce** : une tâche supprimée garde son historique ; en recréer une du même nom la retrouve (liste « Tâches supprimées » pour la rétablir).
+- **Priorité** : bouton « Prioritaire » (en haut de liste) ; une tâche périodique non faite devient « En retard » et monte aussi, sauf « Sauter pour cette semaine ».
+- **Prévenir tout le monde** : bouton par tâche (confirmation), notification envoyée à toute la coloc.

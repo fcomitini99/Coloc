@@ -9,6 +9,7 @@ service cloud.firestore {
     match /chores/{id} { allow read, write: if true; }
     match /chorelog/{id} { allow read, write: if true; }
     match /offers/{id} { allow read, write: if true; }
+    match /broadcasts/{id} { allow read, write: if true; }
     // Jetons de notification : on peut en ajouter mais pas les lire. notifs : serveur seulement.
     match /tokens/{id} { allow create, update: if true; }
   }

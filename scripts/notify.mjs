@@ -10,11 +10,11 @@ const db = admin.firestore();
 const SITE = process.env.SITE_URL || "https://" + (process.env.GITHUB_REPOSITORY || "/").replace("/", ".github.io/") + "/";
 
 const all = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
-const [votes, decisions, tokens, notifs, chores, logs, offers] = await Promise.all(["votes", "decisions", "tokens", "notifs", "chores", "chorelog", "offers"].map(all));
+const [votes, decisions, tokens, notifs, chores, logs, offers, broadcasts] = await Promise.all(["votes", "decisions", "tokens", "notifs", "chores", "chorelog", "offers", "broadcasts"].map(all));
 const now = process.env.NOW_OVERRIDE || parisNow();
 const sent = new Set(Object.keys(notifs));
 const res = plan({ now, votes, decisions, sent });
-const ch = planChores({ now, nowMs: Date.now(), chores, logs, offers, sent });
+const ch = planChores({ now, nowMs: Date.now(), chores, logs, offers, sent, broadcasts });
 res.notifs.push(...ch.notifs);
 for (const w of ch.offerWrites) await db.doc("offers/" + w.id).set(w.data, { merge: true });
 console.log(now, JSON.stringify({ decisions: res.decisionWrites.length, clear: res.clearKeys, notifs: res.notifs.map(n => [n.key, n.to.length]), offers: ch.offerWrites.length }));
