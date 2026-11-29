@@ -148,8 +148,8 @@ let votes = {}, decisions = {}, db = null, loaded = {v:false, d:false}, offline 
 const writing = {}, chains = {};
 let events = {}, chores = {}, clog = {}, offers = {}, bcs = {}, choreMsg = "";
 let tab = store.get("coloc.tab") === "menage" ? "menage" : "repas";
-const draft = { evTitle: {}, evDay: {}, gEdit: {}, cGroup: "", cName: "", cKind: "weekly", cEvery: 1, cNow: true };
-const open_ = { ev: {}, chore: false, hist: false, grp: {}, ex: {} };
+const draft = { evTitle: {}, evDay: {}, gEdit: {}, eName: {}, eKind: {}, eEvery: {}, cGroup: "", cName: "", cKind: "weekly", cEvery: 1, cNow: true };
+const open_ = { ev: {}, chore: false, hist: false, grp: {}, ex: {}, edit: {} };
 
 function weeksNow() {
   const now = parisNow(), today = now.slice(0, 10), dow = pd(today).getUTCDay(), start = addDays(today, -((dow + 6) % 7));
@@ -326,7 +326,28 @@ function choreCard(c) {
   } else {
     body = `<div class="state ok"><p>Rien à faire pour l'instant.</p><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="ghost" data-creact="${esc(c.id)}">Il faut la refaire</button></div></div>`;
   }
-  return `<section class="card ${isPrio(c, st) ? "prio" : ""}"><h2>${esc(c.name)}${badges}</h2><p class="sub">${wk} · faite ${total} fois en tout${c.group ? " (catégorie « " + esc(c.group) + " »)" : ""}</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="ghost" data-cbc="${esc(c.id)}" ${recent ? "disabled" : ""}>${recent ? "Prévenir à nouveau dans " + Math.floor(waitMin / 60) + " h " + String(waitMin % 60).padStart(2, "0") : lastBc ? "Prévenir à nouveau" : "Prévenir tout le monde"}</button><button class="ghost" data-cprio="${esc(c.id)}">${c.priority === true ? "Retirer la priorité" : "Prioritaire"}</button></div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button> <button class="link" data-cgrp="${esc(c.id)}">Catégorie</button> <button class="link" data-cex="${esc(c.id)}">Exemptions${(c.exempt || []).length ? " (" + c.exempt.length + ")" : ""}</button>${open_.ex[c.id] ? `<div class="f"><p class="sub">Les personnes cochées ne reçoivent jamais de proposition pour cette tâche (elles peuvent quand même se porter volontaires).</p>${PEOPLE.map(p => `<label><input type="checkbox" data-cexp="${esc(c.id)}" data-p="${esc(p)}" ${(c.exempt || []).includes(p) ? "checked" : ""}> ${esc(p)}</label>`).join("")}</div>` : ""}${open_.grp[c.id] ? `<div class="f"><input type="text" list="grplist" data-draft="gEdit" data-w="${esc(c.id)}" placeholder="Ex. Corvées de cuisine (vide = aucune)" maxlength="40" value="${esc(draft.gEdit[c.id] !== undefined ? draft.gEdit[c.id] : c.group || "")}" aria-label="Catégorie"><p class="sub">Les tâches de même catégorie comptent ensemble dans le tableau.</p><button class="prim" data-cgsave="${esc(c.id)}">Enregistrer</button></div>` : ""}</section>`;
+  return `<section class="card ${isPrio(c, st) ? "prio" : ""}"><h2>${esc(c.name)}${badges}</h2><p class="sub">${wk} · faite ${total} fois en tout${c.group ? " (catégorie « " + esc(c.group) + " »)" : ""}</p>${body}<div class="chips">${PEOPLE.map(p => `<span>${esc(p)} <b>${doneN(c.id, p)}</b></span>`).join("")}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="ghost" data-cbc="${esc(c.id)}" ${recent ? "disabled" : ""}>${recent ? "Prévenir à nouveau dans " + Math.floor(waitMin / 60) + " h " + String(waitMin % 60).padStart(2, "0") : lastBc ? "Prévenir à nouveau" : "Prévenir tout le monde"}</button><button class="ghost" data-cprio="${esc(c.id)}">${c.priority === true ? "Retirer la priorité" : "Prioritaire"}</button></div><button class="link" data-cdel="${esc(c.id)}" style="margin-top:8px">Supprimer cette tâche</button> <button class="link" data-cgrp="${esc(c.id)}">Catégorie</button> <button class="link" data-cedit="${esc(c.id)}">Modifier</button> <button class="link" data-cex="${esc(c.id)}">Exemptions${(c.exempt || []).length ? " (" + c.exempt.length + ")" : ""}</button>${open_.ex[c.id] ? `<div class="f"><p class="sub">Les personnes cochées ne reçoivent jamais de proposition pour cette tâche (elles peuvent quand même se porter volontaires).</p>${PEOPLE.map(p => `<label><input type="checkbox" data-cexp="${esc(c.id)}" data-p="${esc(p)}" ${(c.exempt || []).includes(p) ? "checked" : ""}> ${esc(p)}</label>`).join("")}</div>` : ""}${open_.grp[c.id] ? `<div class="f"><input type="text" list="grplist" data-draft="gEdit" data-w="${esc(c.id)}" placeholder="Ex. Corvées de cuisine (vide = aucune)" maxlength="40" value="${esc(draft.gEdit[c.id] !== undefined ? draft.gEdit[c.id] : c.group || "")}" aria-label="Catégorie"><p class="sub">Les tâches de même catégorie comptent ensemble dans le tableau.</p><button class="prim" data-cgsave="${esc(c.id)}">Enregistrer</button></div>` : ""}${open_.edit[c.id] ? editForm(c) : ""}</section>`;
+}
+function editForm(c) {
+  const id = c.id, k = draft.eKind[id] || c.kind, nm = draft.eName[id] !== undefined ? draft.eName[id] : c.name, ev = draft.eEvery[id] !== undefined ? draft.eEvery[id] : (c.every || 1), g = draft.gEdit[id] !== undefined ? draft.gEdit[id] : c.group || "";
+  return `<div class="f"><input type="text" data-draft="eName" data-w="${esc(id)}" maxlength="60" value="${esc(nm)}" aria-label="Nom de la tâche"><input type="text" list="grplist" data-draft="gEdit" data-w="${esc(id)}" placeholder="Catégorie (vide = aucune)" maxlength="40" value="${esc(g)}" aria-label="Catégorie"><select data-draft="eKind" data-w="${esc(id)}" aria-label="Type"><option value="weekly" ${k === "weekly" ? "selected" : ""}>Revient toutes les N semaines</option><option value="reset" ${k === "reset" ? "selected" : ""}>À réactiver quand il le faut</option></select>${k === "weekly" ? `<label>Toutes les <input type="number" min="1" max="52" data-draft="eEvery" data-w="${esc(id)}" value="${esc(ev)}" style="width:5em" aria-label="Nombre de semaines"> semaine(s)</label>` : ""}<button class="prim" data-cesave="${esc(id)}">Enregistrer les modifications</button></div>`;
+}
+function saveEdit(id) {
+  const c = chores[id]; if (!c) return;
+  const nm = (draft.eName[id] !== undefined ? draft.eName[id] : c.name).trim(); if (!nm) return;
+  const clash = Object.entries(chores).find(([i, x]) => i !== id && norm(x.name) === norm(nm));
+  if (clash) { choreMsg = clash[1].active === false ? `Une tâche supprimée s'appelle déjà « ${nm} » : rétablis-la plutôt (Tâches supprimées).` : "Une autre tâche porte déjà ce nom."; render(); return; }
+  choreMsg = "";
+  const kind = draft.eKind[id] || c.kind, patch = { name: nm };
+  const grp = (draft.gEdit[id] !== undefined ? draft.gEdit[id] : c.group || "").trim();
+  if (kind === "weekly") {
+    const ev = Math.max(1, Math.min(52, parseInt(draft.eEvery[id] !== undefined ? draft.eEvery[id] : c.every, 10) || 1)), st = choreState({ id, ...c });
+    if (c.kind !== "weekly") { patch.kind = "weekly"; patch.every = ev; patch.anchor = monday(); patch.needed = false; }
+    else if (ev !== (c.every || 1)) { patch.every = ev; if (!st.early) patch.anchor = st.cycle; }   // le cycle en cours reste le même
+  } else if (c.kind !== "reset") { patch.kind = "reset"; patch.needed = false; patch.cycle = Date.now(); }
+  chores[id] = { ...c, ...patch }; if (grp) chores[id].group = grp; else delete chores[id].group;
+  open_.edit[id] = false; delete draft.eName[id]; delete draft.eKind[id]; delete draft.eEvery[id]; delete draft.gEdit[id]; render();
+  if (db) { const u = { ...patch }; u.group = grp ? grp : firebase.firestore.FieldValue.delete(); db.doc("chores/" + id).update(u).catch(() => { offline = true; render(); }); }
 }
 function choresView() {
   const list = choreList().map(c => ({ c, st: choreState(c) })).sort((a, b) => (isPrio(b.c, b.st) - isPrio(a.c, a.st)) || (b.st.due - a.st.due) || (a.c.name || "").localeCompare(b.c.name || "", "fr")).map(x => x.c);
@@ -443,6 +464,8 @@ app.addEventListener("click", ev => {
   if ((v = g("data-cskip")) !== null) { const c = chores[v]; if (c) { if (c.kind === "weekly") logChore(v, "skip"); else { setChore(v, { needed: false }); const oid = v + "_" + choreState({ id: v, ...c }).cycle; if (offers[oid]) saveOffer(oid, { state: "closed" }); } } return; }
   if ((v = g("data-creact")) !== null) { setChore(v, { needed: true, cycle: Date.now() }); return; }
   if ((v = g("data-cvol")) !== null) { const c = chores[v]; if (c) volunteer({ id: v, ...c }, choreState({ id: v, ...c })); return; }
+  if ((v = g("data-cedit")) !== null) { open_.edit[v] = !open_.edit[v]; render(); return; }
+  if ((v = g("data-cesave")) !== null) { saveEdit(v); return; }
   if ((v = g("data-cex")) !== null) { open_.ex[v] = !open_.ex[v]; render(); return; }
   if (ev.target.closest("[data-cexp]")) { const el = ev.target.closest("[data-cexp]"), id = el.dataset.cexp, c = chores[id]; if (c) { const set = new Set(c.exempt || []); if (el.checked) set.add(el.dataset.p); else set.delete(el.dataset.p); setChore(id, { exempt: PEOPLE.filter(x => set.has(x)) }); } return; }
   if ((v = g("data-cgrp")) !== null) { open_.grp[v] = !open_.grp[v]; render(); return; }
@@ -462,8 +485,8 @@ app.addEventListener("click", ev => {
 app.addEventListener("input", ev => {
   const el = ev.target.closest("[data-draft]"); if (!el) return;
   const k = el.dataset.draft, val = el.type === "checkbox" ? el.checked : el.value;
-  if (k === "evTitle" || k === "evDay" || k === "gEdit") draft[k][el.dataset.w] = val; else draft[k] = val;
-  if (k === "cKind") { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); render(); }
+  if (k === "evTitle" || k === "evDay" || k === "gEdit" || k === "eName" || k === "eKind" || k === "eEvery") draft[k][el.dataset.w] = val; else draft[k] = val;
+  if (k === "cKind" || k === "eKind") { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); render(); }
 });
 app.addEventListener("focusout", () => { setTimeout(() => { if (dirty) render(); }, 150); });
 
