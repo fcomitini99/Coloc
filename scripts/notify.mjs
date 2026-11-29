@@ -9,6 +9,20 @@ admin.initializeApp({ credential: admin.credential.cert(sa) });
 const db = admin.firestore();
 const SITE = process.env.SITE_URL || "https://" + (process.env.GITHUB_REPOSITORY || "/").replace("/", ".github.io/") + "/";
 
+if (process.env.TEST_NOTIF) {
+  const tk = Object.values((await db.collection("tokens").get()).docs.map(d => d.data()));
+  if (!tk.length) { console.log("Test : aucun appareil enregistré."); process.exit(0); }
+  const r = await admin.messaging().sendEach(tk.map(t => ({
+    token: t.token,
+    notification: { title: "Notification d'essai", body: "Si tu vois ceci, les notifications fonctionnent." },
+    android: { priority: "high" },
+    webpush: { headers: { Urgency: "high" }, fcmOptions: { link: SITE } },
+  })));
+  r.responses.forEach((x, i) => console.log(tk[i].person || "?", tk[i].platform || "?", x.success ? "ok" : "échec " + (x.error && x.error.code)));
+  console.log("TEST →", r.successCount, "ok,", r.failureCount, "échecs");
+  process.exit(0);
+}
+
 const all = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
 const [votes, decisions, tokens, notifs, chores, logs, offers, broadcasts] = await Promise.all(["votes", "decisions", "tokens", "notifs", "chores", "chorelog", "offers", "broadcasts"].map(all));
 const now = process.env.NOW_OVERRIDE || parisNow();

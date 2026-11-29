@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: Envoyer une notification d'essai à tous les appareils
+        type: boolean
+        default: false
 concurrency: { group: notify, cancel-in-progress: false }
 jobs:
   notify:
@@ -16,3 +21,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           SITE_URL: ${{ vars.SITE_URL }}
+          TEST_NOTIF: ${{ inputs.test && '1' || '' }}
