@@ -22,9 +22,16 @@ export function dueInfo(c, thisMon, now) {
   return { due: c.needed === true, cycle: String(c.cycle || 0) };
 }
 
-export function debtOrder(choreId, logs, rand = Math.random) {
+const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// tâches de la même catégorie : leurs compteurs s'additionnent
+export function sameIds(choreId, chores = {}) {
+  const k = norm((chores[choreId] || {}).group);
+  return k ? Object.keys(chores).filter(i => norm(chores[i].group) === k) : [choreId];
+}
+export function debtOrder(choreId, logs, rand = Math.random, chores = {}) {
   const count = Object.fromEntries(PEOPLE.map(p => [p, 0]));
-  for (const l of Object.values(logs)) if (l.chore === choreId && l.type === "done" && l.person in count) count[l.person]++;
+  const ids = sameIds(choreId, chores);
+  for (const l of Object.values(logs)) if (ids.includes(l.chore) && l.type === "done" && l.person in count) count[l.person]++;
   const shuffled = [...PEOPLE];                                    // tirage au hasard entre égaux (Fisher-Yates)
   for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
   return shuffled.sort((a, b) => count[a] - count[b]);            // tri stable : le moins actif d'abord
@@ -40,7 +47,7 @@ export function planChores({ now, nowMs, chores, logs, offers, sent, broadcasts 
     const oid = id + "_" + cycle;
     const done = c.kind === "weekly" && Object.values(logs).some(l => l.chore === id && l.week && l.week >= cycle);
     if (due && !done && !all[oid]) {
-      const o = { chore: id, name: c.name, cycle, order: debtOrder(id, logs, rand), idx: 0, state: "offering", notifiedIdx: -1, createdAt: nowMs };
+      const o = { chore: id, name: c.name, cycle, order: debtOrder(id, logs, rand, chores), idx: 0, state: "offering", notifiedIdx: -1, createdAt: nowMs };
       all[oid] = o; out.offerWrites.push({ id: oid, data: o });
     }
   }
