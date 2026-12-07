@@ -23,9 +23,9 @@ Calendrier (heure de Paris, été comme hiver) — logique dans `scripts/notify-
   - égalité parfaite : les jours ex aequo sont annoncés et n'importe qui en retient un dans l'app (bouton « Retenir … »), ce qui envoie le résultat à tous.
 - jour du repas 16 h : « Repas ce soir » (présents) et « tu viens ? » (peut-être)
 
-Les notifications sont envoyées par un **Cloudflare Worker** (gratuit), plus par GitHub Actions : voir la section suivante.
+Les notifications sont envoyées par le workflow GitHub « Notifications » (toutes les 15 min, gratuit car le dépôt est public). GitHub retarde souvent ces passages de plusieurs heures : pour des envois à l'heure, utiliser le Cloudflare Worker (section suivante, facultative).
 
-## 1 ter. Notifications : Cloudflare Worker (une fois)
+## 1 ter. Facultatif : notifications à l'heure avec un Cloudflare Worker
 Le Worker (dossier `worker/`) se réveille toutes les 15 min, lit Firestore et envoie les notifications via Firebase Cloud Messaging. Il fait aussi le ménage (propositions, « Prévenir tout le monde »). Le plan gratuit suffit (1 Cron Trigger sur 5, ~100 exécutions par jour sur 100 000).
 
 1. Créer un compte : https://dash.cloudflare.com/sign-up (gratuit, aucune carte bancaire) puis valider l'e-mail.
@@ -43,7 +43,7 @@ Le Worker (dossier `worker/`) se réveille toutes les 15 min, lit Firestore et e
 5. Suivi : Cloudflare → Workers & Pages → `le-palais-notifications` → Logs (ou `npx wrangler tail`).
 6. Ensuite, supprimer le fichier `cle.json` de l'ordinateur. Pour changer l'adresse du site, modifier `SITE_URL` dans `worker/wrangler.toml` puis `npx wrangler deploy`.
 
-Le workflow GitHub « Notifications (manuel) » ne tourne plus tout seul : il ne sert qu'en secours (Actions → Notifications (manuel) → Run workflow, case « test » pour une notification d'essai).
+Une fois le Worker en place, retirer le bloc `schedule` de `.github/workflows/notify.yml` pour éviter deux envoyeurs (le workflow reste lançable à la main : Actions → Notifications → Run workflow, case « test » pour une notification d'essai).
 
 ## 2. GitHub
 Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → Source : GitHub Actions. Deux workflows se lancent, seulement quand c'est utile :
@@ -56,7 +56,7 @@ Pousser ce dossier sur la branche `main` d'un dépôt. Réglages → Pages → S
 
 ## Événements et tâches ménagères
 - **Événements** : ajoutés dans l'onglet Repas, affichés à côté du jour dans la liste de la semaine.
-- **Tâches** (onglet Ménage) : « toutes les N semaines » ou « à réactiver ». Chaque tâche est proposée à celui qui l'a le moins faite (égalité : tirage au sort), puis au suivant s'il refuse ou ne répond pas en 24 h. Si tous refusent, l'app et une notification l'indiquent. Logique : `scripts/chores-logic.mjs`, exécutée par le même Worker Cloudflare (toutes les 15 min).
+- **Tâches** (onglet Ménage) : « toutes les N semaines » ou « à réactiver ». Chaque tâche est proposée à celui qui l'a le moins faite (égalité : tirage au sort), puis au suivant s'il refuse ou ne répond pas en 24 h. Si tous refusent, l'app et une notification l'indiquent. Logique : `scripts/chores-logic.mjs`, exécutée par le même envoi de notifications (toutes les 15 min).
 - Après changement de `firestore.rules` : `firebase deploy --only firestore:rules`.
 - **Suppression douce** : une tâche supprimée garde son historique ; en recréer une du même nom la retrouve (liste « Tâches supprimées » pour la rétablir).
 - **Priorité** : bouton « Prioritaire » (en haut de liste) ; une tâche périodique non faite devient « En retard » et monte aussi, sauf « Sauter pour cette semaine ».
