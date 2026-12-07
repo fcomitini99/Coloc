@@ -531,6 +531,8 @@ setInterval(render, 60000);
     if (!window.firebase || !window.FIREBASE_CONFIG || String(window.FIREBASE_CONFIG.apiKey).startsWith("COLLER")) throw new Error("config");
     firebase.initializeApp(window.FIREBASE_CONFIG);
     db = firebase.firestore();
+    // Garde sur l'appareil les écritures pas encore envoyées (réseau faible, appli fermée trop vite) : elles partent au prochain lancement.
+    try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
   } catch (e) { db = null; }
   if (!db) { offline = true; render(); return; }
   const timer = setTimeout(() => { if (!(loaded.v && loaded.d)) { offline = true; render(); } }, 10000);
