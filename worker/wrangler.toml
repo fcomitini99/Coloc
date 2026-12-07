@@ -1,0 +1,17 @@
+# Cloudflare Worker des notifications (plan gratuit suffisant).
+# Déploiement : voir README, section « Notifications : Cloudflare Worker ».
+name = "le-palais-notifications"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://fcomitini99.github.io/Coloc/"
+
+# Toutes les 15 min (UTC). Les horaires réels (jeudi 19 h, samedi 19 h, dimanche 12 h, heure de Paris,
+# été comme hiver) sont décidés par scripts/notify-logic.mjs ; le ménage (propositions, « prévenir
+# tout le monde ») a besoin de ce passage régulier. Un seul Cron Trigger sur les 5 du plan gratuit.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true

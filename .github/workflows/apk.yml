@@ -4,6 +4,8 @@ permissions:
 on:
   push:
     branches: [main]
+    # L'APK n'est qu'une coquille qui charge le site : on ne la reconstruit que si la partie native change.
+    paths: ["capacitor.config.json", "package.json", "www/icon-192.png", ".github/workflows/apk.yml"]
   workflow_dispatch:
 jobs:
   apk:
@@ -41,6 +43,7 @@ jobs:
         with:
           name: le-palais-app-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 1
       - name: Publier l'APK dans une release
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }

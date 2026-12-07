@@ -1,7 +1,7 @@
-name: Notifications
+# Les notifications planifiées sont envoyées par le Cloudflare Worker (dossier worker/).
+# Ce workflow ne se lance plus tout seul : seulement à la main (secours ou notification d'essai).
+name: Notifications (manuel)
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       test:
