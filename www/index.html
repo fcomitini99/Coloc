@@ -124,7 +124,8 @@ th:first-child,td:first-child{text-align:left}
 const PASSWORD = "";
 const PEOPLE = ["Charles","Emanuela","Federico","Julien","Marie-Liesse","Monica"];
 const COLORS = ["#2b6cb0","#b5457a","#d93a26","#2b8a4a","#8a5a00","#6b46c1"];
-const DEADLINE_TIME = "09:00"; // lundi matin, heure de Paris
+const DEADLINE_TIME = "12:00"; // dimanche midi (veille de la semaine), heure de Paris
+const OPEN_TIME = "19:00";     // jeudi soir : ouverture des disponibilités de la semaine suivante
 const JOURS = ["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
 const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const app = document.getElementById("app"), backBtn = document.getElementById("back");
@@ -157,9 +158,10 @@ function weeksNow() {
   return { now, weeks: [first, addDays(first, 7)] };
 }
 
-// Règle : une date où les 6 colocs ont répondu « oui » est retenue tout de suite.
-// Sinon, à partir du lundi 9 h (Paris), premier jour de la semaine, on retient la date avec le plus de « oui » ;
-// à égalité, celle avec le plus de « peut-être » ; puis la plus tôt.
+// Règle (même logique que scripts/notify-logic.mjs) : une date où les 6 colocs ont répondu « oui » est retenue tout de suite.
+// Sinon, le dimanche à 12 h (Paris) qui précède la semaine, on retient la date avec le plus de « oui » ;
+// à égalité, celle avec le plus de « peut-être » ; s'il reste une égalité parfaite, les jours ex aequo
+// sont annoncés (status "tie") et la coloc choisit l'un d'eux dans l'app.
 // Après une relance, les anciens votes ne comptent plus et la date limite devient au plus tôt 24 h après la relance.
 const sinceOf = w => { const d = decisions[w]; return d && d.status === "open" ? d.reopenedTs || 0 : 0; };
 function myVote(w, p) {
@@ -174,45 +176,54 @@ function evaluate(w, now) {
   const yes = days.map((_, i) => PEOPLE.filter(p => myVote(w, p).days.includes(i)));
   const maybe = days.map((_, i) => PEOPLE.filter(p => myVote(w, p).maybe.includes(i) && !myVote(w, p).days.includes(i)));
   const answered = PEOPLE.filter(p => { const v = myVote(w, p); return v.days.length || v.maybe.length; });
-  let deadline = w + "T" + DEADLINE_TIME;
+  let deadline = addDays(w, -1) + "T" + DEADLINE_TIME;
   if (dec && dec.status === "open" && dec.reopenedParis) { const r = dec.reopenedParis, plus = addDays(r.slice(0, 10), 1) + r.slice(10); if (plus > deadline) deadline = plus; }
   if (dec && dec.status === "chosen") return { days, yes, maybe, answered, deadline, chosen: dec };
+  if (dec && dec.status === "tie") return { days, yes, maybe, answered, deadline, tie: dec };
   const full = yes.findIndex(v => v.length === PEOPLE.length);
-  let chosen = null;
+  let chosen = null, tie = null;
   if (full >= 0) chosen = { status: "chosen", day: full, reason: "all" };
   else if (now >= deadline) {
     const score = i => yes[i].length * 100 + maybe[i].length;
     const order = days.map((_, i) => i).filter(i => score(i) > 0).sort((a, b) => score(b) - score(a) || a - b);
     if (order.length) {
-      const i = order[0], sameYes = order.filter(j => yes[j].length === yes[i].length);
-      chosen = { status: "chosen", day: i, reason: "most", byMaybe: sameYes.length > 1 && maybe[i].length > maybe[sameYes[1]].length, tie: sameYes.filter(j => score(j) === score(i)).length > 1 };
+      const i = order[0], top = order.filter(j => score(j) === score(i));
+      if (top.length > 1) tie = { status: "tie", days: top, yesCount: yes[i].length, options: top.map(j => ({ day: j, present: yes[j], maybe: maybe[j] })) };
+      else chosen = { status: "chosen", day: i, reason: "most", byMaybe: order.filter(j => yes[j].length === yes[i].length).length > 1 };
     }
   }
   if (chosen) {
     chosen.present = yes[chosen.day];
     chosen.maybe = maybe[chosen.day];
     chosen.absent = PEOPLE.filter(p => !chosen.present.includes(p) && !chosen.maybe.includes(p));
-    chosen.week = w; chosen.at = now;
-    const key = w + ":" + since;
-    if (db && loaded.v && loaded.d && !writing[key]) { writing[key] = 1; db.doc("decisions/" + w).set(chosen).catch(() => { writing[key] = 0; }); }
   }
-  return { days, yes, maybe, answered, deadline, chosen };
+  const d = chosen || tie;
+  if (d) {
+    d.week = w; d.at = now;
+    const key = w + ":" + since;
+    if (db && loaded.v && loaded.d && !writing[key]) { writing[key] = 1; db.doc("decisions/" + w).set(d).catch(() => { writing[key] = 0; }); }
+  }
+  return { days, yes, maybe, answered, deadline, chosen, tie };
 }
 
 function weekCard(w, idx, now) {
-  const e = evaluate(w, now), c = e.chosen, open = !c, N = PEOPLE.length;
+  const e = evaluate(w, now), c = e.chosen, t = e.tie, open = !c && !t, N = PEOPLE.length;
   const range = (() => { const a = dayLabel(w), b = dayLabel(addDays(w, 6)); return a.d + " – " + b.d; })();
   const mv = myVote(w, me);
   let res = "";
   if (c) {
     const l = dayLabel(e.days[c.day]), cm = c.maybe || [];
-    const why = c.reason === "all" ? "Tout le monde a répondu oui pour ce jour-là : la date a été retenue automatiquement."
-      : `Aucune date ne réunissait tout le monde le lundi matin : on a retenu la date avec le plus de oui (${(c.present || []).length} sur ${N})${c.byMaybe ? ", départagée par les peut-être" : ""}${c.tie ? ", la plus tôt en cas d'égalité" : ""}.`;
+    const why = c.reason === "all" ? `Tout le monde est disponible ce jour-là (${N}/${N}) : la date a été retenue automatiquement.`
+      : c.reason === "pick" ? `Jour choisi${c.by ? " par " + esc(c.by) : ""} parmi les jours ex aequo (${(c.present || []).length} sur ${N}).`
+      : `Aucune date ne réunissait tout le monde dimanche midi : on a retenu la date avec le plus de disponibilités (${(c.present || []).length} sur ${N})${c.byMaybe ? ", départagée par les peut-être" : ""}${c.tie ? ", la plus tôt en cas d'égalité" : ""}.`;
     res = `<div class="res"><b class="big">Repas ${esc(l.j.toLowerCase())} ${esc(l.d)}</b><p>${why}</p><p><b>Présents :</b> ${list(c.present || [])}</p>${cm.length ? `<p><b>Peut-être :</b> ${list(cm)}</p>` : ""}<p><b>Absents :</b> ${list(c.absent || [])}</p><button class="ghost" data-reopen="${w}">Relancer le sondage</button></div>`;
+  } else if (t) {
+    const opts = (t.options || (t.days || []).map(day => ({ day, present: e.yes[day], maybe: e.maybe[day] })));
+    res = `<div class="res"><b class="big">Égalité : ${opts.length} jours ex aequo</b><p>Aucune date ne réunissait tout le monde dimanche midi. Ces jours ont le plus de disponibilités (${t.yesCount} sur ${N}). Choisissez-en un :</p>${opts.map(o => { const l = dayLabel(e.days[o.day]); return `<p><button class="prim" data-pick="${w}:${o.day}">Retenir ${esc(l.j.toLowerCase())} ${esc(l.d)}</button><br><b>Présents :</b> ${list(o.present || [])}${(o.maybe || []).length ? ` · <b>Peut-être :</b> ${list(o.maybe)}` : ""}</p>`; }).join("")}<button class="ghost" data-reopen="${w}">Relancer le sondage</button></div>`;
   } else {
     const dl = dayLabel(e.deadline.slice(0, 10));
     const hour = String(+e.deadline.slice(11, 13)) + " h" + (e.deadline.slice(14) === "00" ? "" : " " + e.deadline.slice(14));
-    res = `<div class="res wait"><p style="margin:0">Dès qu'une date a ${N} oui, elle est retenue. Sinon, ${esc(dl.j.toLowerCase())} ${esc(dl.d)} à ${esc(hour)}, on prend la date avec le plus de oui, puis le plus de peut-être en cas d'égalité.</p>${now >= e.deadline ? `<p style="margin:6px 0 0">La date limite est passée : le premier vote décidera.</p>` : ""}</div>`;
+    res = `<div class="res wait"><p style="margin:0">Dès qu'une date a ${N} oui, elle est retenue. Sinon, ${esc(dl.j.toLowerCase())} ${esc(dl.d)} à ${esc(hour)}, on annonce la date avec le plus de oui (puis le plus de peut-être) ; en cas d'égalité parfaite, les jours ex aequo, à départager ici.</p>${now >= e.deadline ? `<p style="margin:6px 0 0">La date limite est passée : le premier vote décidera.</p>` : ""}</div>`;
   }
   const rows = e.days.map((d, i) => {
     const l = dayLabel(d), y = e.yes[i].length, m = e.maybe[i].length;
@@ -245,7 +256,15 @@ function render() {
   const status = !db ? `<p class="note">${offline ? "Données partagées indisponibles : les votes ne peuvent pas être enregistrés ici." : "Connexion aux votes…"}</p>` : (loaded.v && loaded.d ? "" : `<p class="note">Chargement des votes…</p>`);
   const bar = `<div class="bar"><span>Connecté·e : <b>${esc(me)}</b></span>${pushOn() ? `<span>Notifications activées</span>` : `<button class="chip" data-push>Activer les notifications</button>`}</div>${pushMsg ? `<div class="card"><p class="sub" style="margin:0">${esc(pushMsg)}</p></div>` : ""}`;
   const tabs = `<div class="tabs" role="tablist"><button role="tab" data-tab="repas" aria-selected="${tab === "repas"}">Repas</button><button role="tab" data-tab="menage" aria-selected="${tab === "menage"}">Ménage</button></div>`;
-  app.innerHTML = bar + tabs + status + offerBanner() + (tab === "menage" ? choresView() : weeks.map((w, i) => weekCard(w, i, now)).join(""));
+  app.innerHTML = bar + tabs + status + offerBanner() + (tab === "menage" ? choresView() : availBanner(now) + weeks.map((w, i) => weekCard(w, i, now)).join(""));
+}
+
+// À partir du jeudi soir : invitation à saisir ses disponibilités de la semaine suivante (tant qu'on n'a rien saisi).
+function availBanner(now) {
+  const today = now.slice(0, 10), w = addDays(today, 7 - ((pd(today).getUTCDay() + 6) % 7));
+  const dec = decisions[w], mv = myVote(w, me);
+  if (now < addDays(w, -4) + "T" + OPEN_TIME || now >= addDays(w, -1) + "T" + DEADLINE_TIME || (dec && dec.status !== "open") || mv.days.length || mv.maybe.length) return "";
+  return `<div class="card" style="border-color:var(--red)"><h2>Tes disponibilités</h2><p class="sub" style="margin:0">Indique tes jours pour le repas de la semaine du ${esc(dayLabel(w).d)} (carte ci-dessous). Le jour sera choisi dimanche à 12 h.</p></div>`;
 }
 
 // ---- Événements : events/<id> {date, title, by, ts} ----
@@ -437,6 +456,17 @@ function ask(text, yesLabel, fn) {
   document.getElementById("myes").textContent = yesLabel;
   modal.hidden = false; document.getElementById("mno").focus();
 }
+function pickDay(w, i) {
+  const day = +i, l = dayLabel(addDays(w, day));
+  ask(`Retenir ${l.j.toLowerCase()} ${l.d} pour le repas ? Toute la coloc recevra une notification.`, "Oui, retenir ce jour", () => {
+    if (!db) return;
+    const e = evaluate(w, parisNow()), o = ((e.tie && e.tie.options) || []).find(x => x.day === day) || { present: e.yes[day], maybe: e.maybe[day] };
+    const present = o.present || [], maybe = o.maybe || [];
+    const body = { status: "chosen", day, reason: "pick", by: me, present, maybe, absent: PEOPLE.filter(p => !present.includes(p) && !maybe.includes(p)), week: w, at: parisNow() };
+    decisions[w] = body; render();
+    db.doc("decisions/" + w).set(body).catch(() => { offline = true; render(); });
+  });
+}
 function askReopen(w) {
   ask("La date retenue sera annulée et le sondage de cette semaine recommencera à zéro : chacun devra revoter. Si personne ne réunit tout le monde, la date la plus votée sera retenue 24 h après la relance au plus tôt.", "Oui, relancer le sondage", () => {
     if (!db) return;
@@ -452,6 +482,7 @@ app.addEventListener("click", ev => {
   const n = ev.target.closest("[data-me]"); if (n) { me = n.dataset.me; store.set("coloc.me", me); render(); scrollTo(0, 0); if (pushOn()) syncPush(false).catch(() => {}); return; }
   if (ev.target.closest("[data-push]")) { enablePush(); return; }
   const r = ev.target.closest("[data-reopen]"); if (r) { askReopen(r.dataset.reopen); return; }
+  const pk = ev.target.closest("[data-pick]"); if (pk) { pickDay(...pk.dataset.pick.split(":")); return; }
   const t = ev.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; store.set("coloc.tab", tab); render(); return; }
   const g = k => { const el = ev.target.closest("[" + k + "]"); return el ? el.getAttribute(k) : null; };
   let v;
@@ -500,6 +531,8 @@ setInterval(render, 60000);
     if (!window.firebase || !window.FIREBASE_CONFIG || String(window.FIREBASE_CONFIG.apiKey).startsWith("COLLER")) throw new Error("config");
     firebase.initializeApp(window.FIREBASE_CONFIG);
     db = firebase.firestore();
+    // Garde sur l'appareil les écritures pas encore envoyées (réseau faible, appli fermée trop vite) : elles partent au prochain lancement.
+    try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
   } catch (e) { db = null; }
   if (!db) { offline = true; render(); return; }
   const timer = setTimeout(() => { if (!(loaded.v && loaded.d)) { offline = true; render(); } }, 10000);

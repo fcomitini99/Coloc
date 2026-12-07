@@ -2,6 +2,7 @@ name: Site web
 on:
   push:
     branches: [main]
+    paths: ["www/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read

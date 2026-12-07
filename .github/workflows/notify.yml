@@ -1,7 +1,11 @@
+# Envoi des notifications toutes les 15 min (gratuit : le dépôt est public).
+# GitHub retarde souvent les tâches planifiées de plusieurs heures ; pour des envois à l'heure,
+# déployer le Cloudflare Worker (dossier worker/, README « 1 ter ») puis retirer le bloc schedule ci-dessous.
 name: Notifications
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # minutes décalées : GitHub saute plus souvent les tâches prévues pile à l'heure
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       test:
